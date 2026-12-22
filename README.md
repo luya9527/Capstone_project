@@ -225,8 +225,8 @@ python run_comprehensive_tests.py
 ## 📧 联系方式
 
 如有问题或建议，请联系开发团队。
-电话：18679373893
-邮箱：18679373893@163.com
+QQ：1944738646
+邮箱：1944738646@qq.com
 ---
 
 **项目状态**: ✅ 已完成核心功能开发和测试验证
@@ -238,9 +238,9 @@ python run_comprehensive_tests.py
 为满足 GitHub 文件大小限制并避免上传隐私数据，本仓库未包含以下内容：
 
 - `fundus_classifier/EDDFS/`：训练数据集（约 2.9 GB）
-- `fundus_classifier/weights/`、`eye_fundus_web/model_weights/`、`eye_fundus_web/diagnosis/weights/`、`eye_fundus_web/diagnosis/model_files/`、`pretrained/`：模型权重
+- `fundus_classifier/weights/`、`eye_fundus_web/model_weights/`、`eye_fundus_web/diagnosis/weights/`、`eye_fundus_web/diagnosis/model_files/`、`pretrained/`：模型权重（不进入 Git 仓库，已通过 [Releases](https://github.com/luya9527/Capstone_project/releases/tag/weights-v1) 提供下载）
 - `eye_fundus_web/media/fundus_uploads/`：用户上传的图片
 - `eye_fundus_web/db.sqlite3`：本地数据库
 
-如需运行 AI 诊断功能，请将模型权重放到上述对应目录，并通过 `python manage.py migrate` 重新初始化数据库。
+如需运行 AI 诊断功能，请从 [Releases](https://github.com/luya9527/Capstone_project/releases/tag/weights-v1) 下载权重压缩包并解压到项目根目录，然后通过 `python manage.py migrate` 重新初始化数据库。
 `eye_fundus_web/media/disease_images/` 中的疾病示例图已保留，用于门户页面展示。
