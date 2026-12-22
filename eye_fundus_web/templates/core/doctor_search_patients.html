@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}搜索患者 - 医生工作台{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-xl font-bold text-slate-900">搜索患者</div>
+    <div class="mt-1 text-sm text-slate-600">通过账号或手机号搜索患者，发送绑定申请。</div>
+
+    <form class="mt-5 flex gap-2">
+      <input type="text" name="q" value="{{ q }}" placeholder="输入账号或手机号" class="flex-1 rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" />
+      <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">搜索</button>
+    </form>
+
+    {% if q %}
+      <div class="mt-6 space-y-3">
+        {% for item in results %}
+          {% with user=item.user is_bound=item.is_bound %}
+          <div class="flex items-center justify-between rounded-2xl border border-sky-100 p-4 {% if not is_bound %}hover:bg-sky-50/40{% else %}bg-slate-50{% endif %}">
+            <div>
+              <div class="text-sm font-semibold text-slate-900">{{ user.username }}</div>
+              {% if user.profile.phone %}
+                <div class="mt-1 text-xs text-slate-600">手机号：{{ user.profile.phone }}</div>
+              {% endif %}
+              <div class="mt-1 text-xs text-slate-600">角色：{{ user.profile.get_role_display }}</div>
+            </div>
+            {% if is_bound %}
+              <span class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed">已绑定</span>
+            {% else %}
+              <form method="post" action="/doctor/send-binding/{{ user.id }}/">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-sm font-semibold text-white hover:opacity-95">发送绑定申请</button>
+              </form>
+            {% endif %}
+          </div>
+          {% endwith %}
+        {% empty %}
+          <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">未找到匹配的患者</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}个人资料 - EYE健康{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-2xl font-bold text-slate-900">个人资料</div>
+    <div class="mt-1 text-sm text-slate-600">你可以在这里修改昵称，首次登录默认使用账号作为昵称。</div>
+  </div>
+
+  <div class="mt-6 rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="mb-1 block text-xs font-medium text-slate-600">账号</label>
+        <div class="rounded-xl border border-sky-50 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          {{ request.user.username }}
+        </div>
+      </div>
+      <div>
+        <label class="mb-1 block text-xs font-medium text-slate-600">昵称</label>
+        <input
+          name="nickname"
+          value="{{ profile.nickname|default:request.user.username }}"
+          class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300"
+          placeholder="请输入要显示的名字"
+        />
+        <p class="mt-1 text-xs text-slate-500">昵称会显示在医生/管理员端列表中，便于识别。</p>
+      </div>
+      <div>
+        <label class="mb-1 block text-xs font-medium text-slate-600">手机号</label>
+        <input
+          name="phone"
+          value="{{ profile.phone }}"
+          class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300"
+          placeholder="请输入手机号"
+        />
+        <p class="mt-1 text-xs text-slate-500">用于医生搜索绑定和重要通知。</p>
+      </div>
+      {% if profile.role == 'doctor' %}
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">医生识别码</label>
+          <div class="rounded-xl border border-sky-50 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            {{ profile.doctor_id }}
+          </div>
+          <p class="mt-1 text-xs text-slate-500">系统自动生成的唯一识别码，不可修改</p>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">医院/机构</label>
+          <input
+            name="hospital"
+            value="{{ profile.hospital }}"
+            class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300"
+            placeholder="请输入医院或机构名称"
+          />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">职称</label>
+          <input
+            name="title"
+            value="{{ profile.title }}"
+            class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300"
+            placeholder="请输入职称"
+          />
+        </div>
+      {% endif %}
+      <button class="rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-5 py-2 text-sm font-semibold text-white hover:opacity-95">
+        保存
+      </button>
+    </form>
+  </div>
+{% endblock %}
+

@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block title %}上传记录管理 - 管理员控制台{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-lg font-bold text-slate-900">上传记录管理</div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <form method="get" class="flex flex-wrap gap-2">
+        <input type="text" name="q" value="{{ q }}" placeholder="搜索患者或医生" class="rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" />
+        <input type="date" name="start_date" value="{{ start_date }}" class="rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" />
+        <input type="date" name="end_date" value="{{ end_date }}" class="rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" />
+        <select name="status" class="rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+          <option value="">状态</option>
+          <option value="pending" {% if status == 'pending' %}selected{% endif %}>待处理</option>
+          <option value="reviewed" {% if status == 'reviewed' %}selected{% endif %}>已处理</option>
+        </select>
+        <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">搜索</button>
+      </form>
+      <form method="post" action="/adminpanel/uploads/batch-delete/" class="ml-auto">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">
+          批量删除
+        </button>
+      </form>
+    </div>
+  </div>
+  
+  <div class="mt-6 rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="overflow-x-auto">
+      <form method="get">
+        <input type="hidden" name="q" value="{{ q }}" />
+        <input type="hidden" name="start_date" value="{{ start_date|default:'' }}" />
+        <input type="hidden" name="end_date" value="{{ end_date|default:'' }}" />
+        <table class="w-full">
+        <thead>
+          <tr class="border-b border-sky-100">
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <input type="checkbox" id="select-all" class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+            </th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">图片</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">患者</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">分配医生</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">处理医生</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">上传时间</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">处理时间</th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              状态
+              <select name="status" onchange="this.form.submit()" class="ml-2 rounded border border-sky-100 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+                <option value="">全部</option>
+                <option value="pending" {% if status == 'pending' %}selected{% endif %}>待处理</option>
+                <option value="reviewed" {% if status == 'reviewed' %}selected{% endif %}>已处理</option>
+              </select>
+            </th>
+            <th class="py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">操作</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-sky-100">
+          {% for upload in uploads %}
+            <tr>
+              <td class="py-4">
+                <input type="checkbox" name="upload_ids" value="{{ upload.id }}" class="upload-checkbox rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+              </td>
+              <td class="py-4">
+                <img src="{{ upload.image.url }}" alt="fundus" class="h-12 w-12 rounded object-cover">
+              </td>
+              <td class="py-4 text-sm text-slate-900">
+                {% if upload.patient %}
+                  {{ upload.patient.username }}
+                {% else %}
+                  无
+                {% endif %}
+              </td>
+              <td class="py-4 text-sm text-slate-900">
+                {% if upload.assigned_doctor %}
+                  {{ upload.assigned_doctor.username }}
+                {% else %}
+                  无
+                {% endif %}
+              </td>
+              <td class="py-4 text-sm text-slate-900">
+                {% if upload.reviewed_by %}
+                  {{ upload.reviewed_by.username }}
+                {% else %}
+                  无
+                {% endif %}
+              </td>
+              <td class="py-4 text-sm text-slate-900">
+                {{ upload.created_at|date:"Y-m-d H:i" }}
+              </td>
+              <td class="py-4 text-sm text-slate-900">
+                {% if upload.reviewed_at %}
+                  {{ upload.reviewed_at|date:"Y-m-d H:i" }}
+                {% else %}
+                  无
+                {% endif %}
+              </td>
+              <td class="py-4">
+                {% if upload.status == 'pending' %}
+                  <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                    待处理
+                  </span>
+                {% else %}
+                  <span class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
+                    已处理
+                  </span>
+                {% endif %}
+              </td>
+              <td class="py-4 text-sm">
+                <a href="/doctor/review/{{ upload.id }}/" class="text-sky-600 hover:text-sky-900 mr-2">查看</a>
+                <button type="button" class="text-red-600 hover:text-red-900 delete-btn" data-delete-url="/adminpanel/uploads/{{ upload.id }}/delete/" data-csrf="{{ csrf_token }}">删除</button>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="9" class="py-8 text-center text-sm text-slate-500">
+                暂无上传记录
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        </table>
+      </form>
+      
+      <!-- 分页导航 -->
+      {% if page_obj.paginator.num_pages > 1 %}
+      <div class="mt-6 flex items-center justify-between">
+        <div class="text-sm text-slate-600">
+          显示 {{ page_obj.start_index }} 到 {{ page_obj.end_index }} 共 {{ page_obj.paginator.count }} 条记录
+        </div>
+        <div class="flex items-center gap-1">
+          {% if page_obj.has_previous %}
+          <a href="?q={{ q|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}" class="rounded-lg border border-sky-200 px-3 py-1 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+            上一页
+          </a>
+          {% endif %}
+          
+          {% for page_num in page_obj.paginator.page_range %}
+            {% if page_num == page_obj.number %}
+            <span class="rounded-lg bg-sky-500 px-3 py-1 text-sm font-semibold text-white">
+              {{ page_num }}
+            </span>
+            {% else %}
+            <a href="?q={{ q|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&status={{ status|urlencode }}&page={{ page_num }}" class="rounded-lg border border-sky-200 px-3 py-1 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+              {{ page_num }}
+            </a>
+            {% endif %}
+          {% endfor %}
+          
+          {% if page_obj.has_next %}
+          <a href="?q={{ q|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}" class="rounded-lg border border-sky-200 px-3 py-1 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+            下一页
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 全选/取消全选
+    document.getElementById('select-all').addEventListener('change', function() {
+      const checkboxes = document.querySelectorAll('.upload-checkbox');
+      checkboxes.forEach(checkbox => {
+        checkbox.checked = this.checked;
+      });
+    });
+    
+    // 删除确认模态框
+    const deleteModal = document.createElement('div');
+    deleteModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden';
+    deleteModal.id = 'deleteModal';
+    deleteModal.innerHTML = `
+      <div class="bg-white rounded-xl p-6 max-w-md w-full">
+        <h3 class="text-lg font-bold text-slate-900 mb-4">确认删除</h3>
+        <p class="text-slate-600 mb-4">请输入管理员账号密码进行确认：</p>
+        <form id="deleteConfirmForm" method="post" class="space-y-4">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+          <input type="hidden" name="delete_url" id="deleteUrl">
+          <div id="uploadIdsContainer"></div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">账号</label>
+            <input type="text" name="username" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">密码</label>
+            <input type="password" name="password" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" required>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="cancelDelete" class="flex-1 rounded-lg border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">取消</button>
+            <button type="submit" class="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">确认删除</button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(deleteModal);
+    
+    // 确保DOM加载完成后执行
+    document.addEventListener('DOMContentLoaded', function() {
+      // 全选/取消全选
+      const selectAllCheckbox = document.getElementById('select-all');
+      if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+          const checkboxes = document.querySelectorAll('.upload-checkbox');
+          checkboxes.forEach(checkbox => {
+            checkbox.checked = this.checked;
+          });
+        });
+      }
+      
+      // 移除所有删除按钮的onclick属性，防止默认弹窗
+      document.querySelectorAll('button').forEach(button => {
+        if (button.textContent.trim() === '删除') {
+          button.removeAttribute('onclick');
+        }
+      });
+      
+      // 绑定所有删除按钮的点击事件
+      // 使用事件委托，将事件监听器绑定到表格上，这样可以处理动态添加的按钮
+      const uploadsTable = document.querySelector('table tbody');
+      if (uploadsTable) {
+        uploadsTable.addEventListener('click', function(e) {
+          // 检查点击的是否是删除按钮
+          const button = e.target.closest('.delete-btn');
+          if (!button) return;
+          
+          e.preventDefault();
+          e.stopPropagation();
+          
+          if (confirm('确定要删除这个上传记录吗？')) {
+            // 从按钮的data属性获取删除URL和CSRF令牌
+            const deleteUrl = button.getAttribute('data-delete-url');
+            const csrfToken = button.getAttribute('data-csrf');
+            
+            document.getElementById('deleteUrl').value = deleteUrl;
+            
+            // 更新删除确认表单中的CSRF令牌
+            const csrfInput = document.querySelector('#deleteConfirmForm input[name="csrfmiddlewaretoken"]');
+            if (csrfInput) {
+              csrfInput.value = csrfToken;
+            }
+            
+            // 清空uploadIdsContainer容器，避免干扰单独删除
+            const uploadIdsContainer = document.getElementById('uploadIdsContainer');
+            if (uploadIdsContainer) {
+              uploadIdsContainer.innerHTML = '';
+            }
+            
+            document.getElementById('deleteModal').classList.remove('hidden');
+          }
+        });
+      }
+      
+      // 绑定批量删除按钮
+      const batchDeleteForm = document.querySelector('form[action="/adminpanel/uploads/batch-delete/"]');
+      if (batchDeleteForm) {
+        batchDeleteForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          
+          const checkedBoxes = document.querySelectorAll('.upload-checkbox:checked');
+          if (checkedBoxes.length === 0) {
+            alert('请选择要删除的记录');
+            return;
+          }
+          
+          if (confirm('确定要批量删除选中的上传记录吗？')) {
+            document.getElementById('deleteUrl').value = this.action;
+            
+            // 清空并添加选中的上传记录ID
+            const uploadIdsContainer = document.getElementById('uploadIdsContainer');
+            uploadIdsContainer.innerHTML = '';
+            checkedBoxes.forEach(checkbox => {
+              const input = document.createElement('input');
+              input.type = 'hidden';
+              input.name = 'upload_ids';
+              input.value = checkbox.value;
+              uploadIdsContainer.appendChild(input);
+            });
+            
+            document.getElementById('deleteModal').classList.remove('hidden');
+          }
+        });
+      }
+      
+      // 取消删除
+      const cancelDeleteBtn = document.getElementById('cancelDelete');
+      if (cancelDeleteBtn) {
+        cancelDeleteBtn.addEventListener('click', function() {
+          document.getElementById('deleteModal').classList.add('hidden');
+        });
+      }
+      
+      // 处理删除确认表单
+      const deleteConfirmForm = document.getElementById('deleteConfirmForm');
+      if (deleteConfirmForm) {
+        deleteConfirmForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          
+          const formData = new FormData(this);
+          const deleteUrl = formData.get('delete_url');
+          
+          // 检查deleteUrl是否为空
+          if (!deleteUrl) {
+            alert('删除URL不能为空');
+            return;
+          }
+          
+          // 先获取CSRF令牌，然后再删除delete_url字段
+          const csrfToken = formData.get('csrfmiddlewaretoken');
+          
+          console.log('删除URL:', deleteUrl);
+          console.log('CSRF令牌:', csrfToken);
+          console.log('表单数据:', Object.fromEntries(formData.entries()));
+          
+          // 移除delete_url字段，因为它不是后端需要的
+          formData.delete('delete_url');
+          
+          fetch(deleteUrl, {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': csrfToken,
+              'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: formData
+          })
+          .then(response => {
+            console.log('响应状态:', response.status);
+            console.log('响应状态文本:', response.statusText);
+            if (!response.ok) {
+              throw new Error('网络响应错误: ' + response.status);
+            }
+            return response.json();
+          })
+          .then(data => {
+            console.log('响应数据:', data);
+            if (data.ok) {
+              window.location.reload();
+            } else {
+              alert(data.msg || '验证失败，请检查账号密码');
+            }
+          })
+          .catch(error => {
+            console.error('删除请求失败:', error);
+            alert('删除请求失败，请重试');
+          });
+        });
+      }
+    });
+  </script>
+{% endblock %}

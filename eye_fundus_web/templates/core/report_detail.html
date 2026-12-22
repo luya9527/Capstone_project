@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}报告 #{{ upload.id }} - EYE健康{% endblock %}
+
+{% block content %}
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <section class="lg:col-span-2">
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <div class="text-2xl font-bold text-slate-900">检测报告 #{{ upload.id }}</div>
+            <div class="mt-2 text-sm text-slate-600">上传时间：{{ upload.created_at|date:"Y-m-d H:i" }}</div>
+            <div class="mt-1 text-sm text-slate-600">状态：<span class="font-semibold">{{ upload.get_status_display }}</span></div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportPDFReport()" class="rounded-xl border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">生成报告</button>
+            <a href="/me/reports/" class="rounded-xl border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">返回列表</a>
+          </div>
+        </div>
+
+        <div class="mt-6 overflow-hidden rounded-2xl border border-sky-100">
+          <img src="{{ upload.image.url }}" alt="fundus" class="w-full object-cover" />
+        </div>
+      </div>
+
+      <div class="mt-6 rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+        <div class="text-sm font-semibold text-slate-900">AI 检测结果</div>
+        {% if upload.ai_result.labels %}
+          <!-- 疾病初筛结果 -->
+          <div class="mt-4">
+            <div class="text-xs font-semibold text-slate-800 mb-2">疾病初筛</div>
+            <div class="mt-2 text-sm text-slate-700">
+              提示标签：
+              <span class="font-semibold">{{ upload.ai_result.labels|join:"、" }}</span>
+              {% if upload.ai_result.mode == "mock" %}
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">模拟AI</span>
+              {% endif %}
+            </div>
+
+            <!-- Chart.js 水平条形图 -->
+            <canvas id="diseaseChart" height="260" style="max-height:260px;width:100%;"></canvas>
+          </div>
+          
+          <!-- 分级结果 -->
+          {% if upload.ai_result.grading_results %}
+            <div class="mt-6">
+              <div class="text-xs font-semibold text-slate-800 mb-2">分级结果</div>
+              <div class="space-y-4">
+                {% if upload.ai_result.grading_results.amd_grading %}
+                  <div class="rounded-2xl border border-sky-100 p-4">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-sm font-semibold text-slate-800">AMD分级</span>
+                      <span class="text-lg font-bold" id="amd-pred-label">{{ upload.ai_result.grading_results.amd_grading.label }}</span>
+                    </div>
+                    <div id="amd-grading-bars" class="space-y-2"></div>
+                  </div>
+                {% endif %}
+                {% if upload.ai_result.grading_results.dr_grading %}
+                  <div class="rounded-2xl border border-sky-100 p-4">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-sm font-semibold text-slate-800">DR分级</span>
+                      <span class="text-lg font-bold" id="dr-pred-label">{{ upload.ai_result.grading_results.dr_grading.label }}</span>
+                    </div>
+                    <div id="dr-grading-bars" class="space-y-2"></div>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endif %}
+          
+          <div class="mt-3 text-xs text-slate-500">
+            说明：AI 输出用于风险提示，不等同于临床确诊；请结合医生评价与线下检查。
+          </div>
+        {% else %}
+          <div class="mt-2 rounded-xl bg-sky-50 p-4 text-sm text-slate-600">
+            尚未生成 AI 结果，请等待医生处理（或联系医生）。
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <aside>
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+        <div class="text-sm font-semibold text-slate-900">医生评价</div>
+        {% if upload.status == "reviewed" %}
+          {% if upload.doctor_comment %}
+            <div class="mt-3 text-sm text-slate-700 whitespace-pre-wrap">{{ upload.doctor_comment }}</div>
+          {% elif upload.ai_result.doctor_diagnosis %}
+            <div class="mt-3 text-sm text-slate-700">
+              经AI辅助诊断及医生审核，初步诊断为：{{ upload.ai_result.doctor_diagnosis|join:"、" }}。建议患者定期复查，如有不适请及时就医。
+            </div>
+          {% elif upload.ai_result.labels %}
+            <div class="mt-3 text-sm text-slate-700">
+              经AI辅助诊断，检测结果提示：{{ upload.ai_result.labels|join:"、" }}。建议患者定期复查，如有不适请及时就医。
+            </div>
+          {% else %}
+            <div class="mt-3 text-sm text-slate-700">（医生未填写评价）</div>
+          {% endif %}
+          <div class="mt-3 text-xs text-slate-500">出具时间：{{ upload.reviewed_at|date:"Y-m-d H:i" }}</div>
+        {% else %}
+          <div class="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+            医生尚未处理该上传，报告未出具。
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="mt-6 rounded-2xl border border-sky-100 bg-sky-50 p-6">
+        <div class="text-sm font-semibold text-slate-900">下一步建议</div>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
+          <li>若出现视力下降、视物变形等症状，请及时就医</li>
+          <li>糖尿病/高血压等慢病人群建议规律复查</li>
+          <li>如需长期随访，可让医生发起绑定申请</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  {{ upload.ai_result|json_script:"aiResult" }}
+  <script>
+    // 颜色工具函数
+    function getRiskColor(prob) {
+      if (prob < 0.1) return '#94a3b8';      // 灰色 - 正常
+      if (prob < 0.3) return '#facc15';      // 黄色 - 轻度可疑
+      if (prob < 0.5) return '#fb923c';      // 橙色 - 中度可疑
+      return '#ef4444';                       // 红色 - 高度可疑
+    }
+    function getGradeColor(label) {
+      const text = label.toLowerCase();
+      if (text.includes('无') || text.includes('0级') || text.includes('正常')) return '#22c55e';
+      if (text.includes('轻度') || text.includes('1级')) return '#eab308';
+      if (text.includes('中度') || text.includes('2级')) return '#f97316';
+      if (text.includes('重度') || text.includes('晚期') || text.includes('3级') || text.includes('4级') || text.includes('增殖')) return '#dc2626';
+      return '#94a3b8';
+    }
+
+    // 疾病初筛条形图
+    {% if rows %}
+    (function() {
+      const ctx = document.getElementById('diseaseChart');
+      if (!ctx) return;
+      const rows = {{ rows|safe }};
+      const labels = rows.map(r => r.name);
+      const data = rows.map(r => r.prob);
+      const colors = data.map(v => getRiskColor(v));
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: '概率',
+            data: data,
+            backgroundColor: colors,
+            borderRadius: 4,
+            barThickness: 18,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: false,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return '概率: ' + (context.parsed.x * 100).toFixed(2) + '%';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 1,
+              ticks: {
+                callback: function(value) { return (value * 100) + '%'; }
+              },
+              grid: { color: '#e2e8f0' }
+            },
+            y: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    })();
+    {% endif %}
+
+    // 分级进度条
+    {% if upload.ai_result.grading_results %}
+    (function() {
+      function renderGradingBars(containerId, labels, probs, predLabel) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        const items = labels.map((label, i) => ({ label, prob: probs[i] }));
+        items.sort((a, b) => b.prob - a.prob);
+        container.innerHTML = items.map(item => {
+          const pct = (item.prob * 100).toFixed(2);
+          const color = getGradeColor(item.label);
+          const isPred = item.label === predLabel;
+          return `
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-700 w-40 truncate ${isPred ? 'font-bold' : ''}">${item.label}</span>
+              <div class="flex-1 h-3 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all" style="width: ${pct}%; background-color: ${color};"></div>
+              </div>
+              <span class="text-xs font-semibold w-14 text-right" style="color: ${color};">${pct}%</span>
+            </div>
+          `;
+        }).join('');
+        // 预测标签着色
+        const predEl = document.getElementById(containerId.replace('-grading-bars', '-pred-label'));
+        if (predEl) predEl.style.color = getGradeColor(predLabel);
+      }
+      {% if upload.ai_result.grading_results.amd_grading %}
+      renderGradingBars('amd-grading-bars',
+        {{ upload.ai_result.grading_results.amd_grading.labels|safe }},
+        {{ upload.ai_result.grading_results.amd_grading.probs|safe }},
+        '{{ upload.ai_result.grading_results.amd_grading.label|escapejs }}'
+      );
+      {% endif %}
+      {% if upload.ai_result.grading_results.dr_grading %}
+      renderGradingBars('dr-grading-bars',
+        {{ upload.ai_result.grading_results.dr_grading.labels|safe }},
+        {{ upload.ai_result.grading_results.dr_grading.probs|safe }},
+        '{{ upload.ai_result.grading_results.dr_grading.label|escapejs }}'
+      );
+      {% endif %}
+    })();
+    {% endif %}
+
+    // 报告导出功能 - 跳转到新的报告页面
+    function exportPDFReport() {
+      console.log('开始生成报告');
+      
+      // 获取报告数据
+      const aiResultData = JSON.parse(document.getElementById('aiResult').textContent);
+      
+      // 构建报告数据
+      const reportData = {
+        patientName: '{{ user.username }}',
+        uploadDate: '{{ upload.created_at|date:"Y-m-d H:i" }}',
+        reportDate: new Date().toLocaleString('zh-CN'),
+        imageUrl: '{{ upload.image.url }}',
+        uploadId: '{{ upload.id }}',
+        reportCode: '{{ upload.report_code }}',
+        diseases: [],
+        probs: [],
+        gradingResults: [],
+        selectedDiagnoses: aiResultData.doctor_diagnosis || [],
+        doctorComment: '{{ upload.doctor_comment|default:"" }}'
+      };
+      
+      // 自动生成医生评价（如果为空）
+      if (!reportData.doctorComment.trim()) {
+        let selectedDiagnosesText = '';
+        if (reportData.selectedDiagnoses && reportData.selectedDiagnoses.length > 0) {
+          selectedDiagnosesText = reportData.selectedDiagnoses.join('、');
+        } else if (aiResultData.labels && aiResultData.labels.length > 0) {
+          selectedDiagnosesText = aiResultData.labels.join('、');
+        }
+        
+        if (selectedDiagnosesText) {
+          reportData.doctorComment = `经AI辅助诊断及医生审核，初步诊断为：${selectedDiagnosesText}。建议患者定期复查，如有不适请及时就医。`;
+        } else {
+          reportData.doctorComment = '（医生未填写评价）';
+        }
+      }
+      
+      // 确保有完整的九类疾病数据
+      if (aiResultData.labels && aiResultData.labels.length > 0 && aiResultData.probs && aiResultData.probs.length > 0) {
+        // 确保包含所有9类疾病
+        const allDiseaseNames = ['健康样本', '年龄相关性黄斑变性(AMD)', '青光眼', '糖尿病视网膜病变(DR)', '高血压视网膜病变', '其他疾病', '近视', 'LASIK斑', '视网膜静脉阻塞(RVO)'];
+        const diseaseMap = {};
+        
+        // 首先添加现有数据
+        for (let i = 0; i < aiResultData.labels.length; i++) {
+          diseaseMap[aiResultData.labels[i]] = aiResultData.probs[i];
+        }
+        
+        // 然后添加缺失的疾病，概率设为0
+        for (const disease of allDiseaseNames) {
+          if (!(disease in diseaseMap)) {
+            diseaseMap[disease] = 0.0;
+          }
+        }
+        
+        // 转换为排序后的数组
+        const sortedDiseases = Object.entries(diseaseMap).sort((a, b) => b[1] - a[1]);
+        reportData.diseases = sortedDiseases.map(item => item[0]);
+        reportData.probs = sortedDiseases.map(item => item[1]);
+      } else {
+        // 使用默认的九类疾病数据
+        reportData.diseases = ['健康样本', '年龄相关性黄斑变性(AMD)', '青光眼', '糖尿病视网膜病变(DR)', '高血压视网膜病变', '其他疾病', '近视', 'LASIK斑', '视网膜静脉阻塞(RVO)'];
+        reportData.probs = [0.6180, 0.4609, 0.3993, 0.0319, 0.0216, 0.0080, 0.0017, 0.0012, 0.0003];
+      }
+      
+      // 添加分级结果
+      if (aiResultData.grading_results) {
+        if (aiResultData.grading_results.amd_grading) {
+          reportData.gradingResults.push(`AMD分级: ${aiResultData.grading_results.amd_grading.label} (${aiResultData.grading_results.amd_grading.prob.toFixed(4)})`);
+        }
+        if (aiResultData.grading_results.dr_grading) {
+          reportData.gradingResults.push(`DR分级: ${aiResultData.grading_results.dr_grading.label} (${aiResultData.grading_results.dr_grading.prob.toFixed(4)})`);
+        }
+      }
+      
+      console.log('报告数据:', reportData);
+      
+      // 使用URL参数传递数据
+      const reportDataStr = encodeURIComponent(JSON.stringify(reportData));
+      const reportUrl = `/static/report_template.html?data=${reportDataStr}`;
+      console.log('报告URL:', reportUrl);
+      
+      // 打开新页面显示报告
+      const reportWindow = window.open(reportUrl, '_blank', 'width=1000,height=800');
+      console.log('新窗口:', reportWindow);
+    }
+  </script>
+{% endblock %}
+

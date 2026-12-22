@@ -1,0 +1,53 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Django runtime data =====
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
+*.log
+staticfiles/
+
+# ===== User-uploaded media (keep bundled demo images) =====
+eye_fundus_web/media/*
+!eye_fundus_web/media/disease_images/
+
+# ===== Large model weights / archives =====
+*.pth
+*.pt
+*.ckpt
+*.pth.tar
+*.onnx
+*.safetensors
+*.h5
+*.tar
+*.npy
+fundus_classifier/weights/
+eye_fundus_web/model_weights/
+eye_fundus_web/diagnosis/weights/
+eye_fundus_web/diagnosis/model_files/
+pretrained/
+
+# ===== Datasets and caches =====
+fundus_classifier/EDDFS/
+fundus_classifier/cache/
+mydata/
+
+# ===== OS / IDE =====
+.DS_Store
+Thumbs.db
+.idea/

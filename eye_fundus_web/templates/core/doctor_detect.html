@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+
+{% block title %}医生专用检测 - 医生工作台{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-xl font-bold text-slate-900">医生专用检测</div>
+    <div class="mt-1 text-sm text-slate-600">上传眼底图片并选择已绑定的患者进行检测</div>
+
+    <div class="mt-6">
+      <form id="detect-form" method="post" action="/doctor/detect/upload/" enctype="multipart/form-data" class="space-y-4">
+        {% csrf_token %}
+        
+        <!-- 患者选择 -->
+        <div>
+          <label class="mb-1 block text-sm font-medium text-slate-700">选择患者（可选）</label>
+          <div class="relative">
+            <input type="text" id="patient-search" placeholder="输入患者用户名进行搜索" class="w-full rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+            <input type="hidden" id="patient-id" name="patient_id">
+            <div id="patient-results" class="absolute z-10 mt-1 w-full rounded-xl border border-sky-100 bg-white shadow-lg max-h-40 overflow-y-auto hidden"></div>
+          </div>
+          <div id="selected-patient" class="mt-2 hidden">
+            <div class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm">
+              <span id="patient-name"></span>
+              <button type="button" id="clear-patient" class="ml-2 text-sky-700 hover:text-sky-900">×</button>
+            </div>
+          </div>
+          <div class="mt-1 text-xs text-slate-500">如果选择患者，报告将自动关联到患者账户</div>
+        </div>
+
+        <!-- 图片上传 -->
+        <div>
+          <label class="mb-1 block text-sm font-medium text-slate-700">上传眼底图片</label>
+          <input type="file" name="fundus_img" accept=".jpg,.jpeg,.png" class="w-full rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+        </div>
+
+        <!-- 检测类型选择 -->
+        <div>
+          <label class="mb-1 block text-sm font-medium text-slate-700">选择检测类型（可多选）</label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="models" value="ensemble" checked class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+              <span class="text-sm text-slate-700">疾病初筛</span>
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="models" value="amd_grading" checked class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+              <span class="text-sm text-slate-700">AMD分级检测</span>
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="models" value="dr_grading" checked class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+              <span class="text-sm text-slate-700">DR分级检测</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 报告传输选项 -->
+        <div id="send-to-patient-container" class="hidden">
+          <label class="mb-1 block text-sm font-medium text-slate-700">报告传输</label>
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="send-to-patient" name="send_to_patient" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500">
+            <span class="text-sm text-slate-700">将报告发送给患者</span>
+          </div>
+          <div class="mt-1 text-xs text-slate-500">如果选择患者并勾选此选项，检测完成后将通知患者</div>
+        </div>
+
+        <!-- 进度条 -->
+        <div id="progress-container" class="mt-4 hidden">
+          <div class="text-sm font-semibold text-slate-900">检测进度</div>
+          <div class="mt-2 rounded-full h-2 bg-slate-200">
+            <div id="progress-bar" class="h-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-700" style="width: 0%"></div>
+          </div>
+          <div id="progress-text" class="mt-1 text-xs text-slate-600">0%</div>
+        </div>
+
+        <!-- 结果显示区域 -->
+        <div id="results-container" class="mt-4 hidden"></div>
+
+        <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-5 py-2 text-sm font-semibold text-white hover:opacity-95">
+          上传并检测
+        </button>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 患者搜索功能
+    const patientSearch = document.getElementById('patient-search');
+    const patientResults = document.getElementById('patient-results');
+    const patientId = document.getElementById('patient-id');
+    const selectedPatient = document.getElementById('selected-patient');
+    const patientName = document.getElementById('patient-name');
+    const clearPatient = document.getElementById('clear-patient');
+    
+    // 从URL参数中获取患者ID和传输报告选项
+    function getUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      return {
+        patient_id: params.get('patient_id'),
+        send_to_patient: params.get('send_to_patient') === '1'
+      };
+    }
+    
+    // 自动填充患者信息
+    function autoFillPatientInfo() {
+      const params = getUrlParams();
+      if (params.patient_id) {
+        // 根据患者ID获取患者信息
+        fetch(`/doctor/detect/patient-search/?q=${params.patient_id}`)
+          .then(response => response.json())
+          .then(data => {
+            if (data.results && data.results.length > 0) {
+              const patient = data.results.find(p => p.id == params.patient_id);
+              if (patient) {
+                patientId.value = patient.id;
+                patientName.textContent = patient.username;
+                selectedPatient.classList.remove('hidden');
+                // 显示传输报告选项
+                document.getElementById('send-to-patient-container').classList.remove('hidden');
+                // 自动勾选传输报告选项
+                if (params.send_to_patient) {
+                  document.getElementById('send-to-patient').checked = true;
+                }
+              }
+            }
+          });
+      }
+    }
+    
+    // 页面加载时自动填充患者信息
+    window.addEventListener('DOMContentLoaded', autoFillPatientInfo);
+    
+    let searchTimeout;
+    
+    patientSearch.addEventListener('input', function() {
+      clearTimeout(searchTimeout);
+      const query = this.value.trim();
+      
+      if (query.length > 1) {
+        searchTimeout = setTimeout(() => {
+          fetch(`/doctor/detect/patient-search/?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+              patientResults.innerHTML = '';
+              if (data.results && data.results.length > 0) {
+                data.results.forEach(patient => {
+                  const item = document.createElement('div');
+                  item.className = 'px-3 py-2 hover:bg-sky-50 cursor-pointer';
+                  item.innerHTML = `
+                    <div class="font-medium">${patient.username}</div>
+                    ${patient.phone ? `<div class="text-xs text-slate-500">${patient.phone}</div>` : ''}
+                  `;
+                  item.addEventListener('click', () => {
+                    patientId.value = patient.id;
+                    patientName.textContent = patient.username;
+                    selectedPatient.classList.remove('hidden');
+                    patientResults.classList.add('hidden');
+                    patientSearch.value = '';
+                    // 显示传输报告选项
+                    document.getElementById('send-to-patient-container').classList.remove('hidden');
+                  });
+                  patientResults.appendChild(item);
+                });
+                patientResults.classList.remove('hidden');
+              } else {
+                patientResults.classList.add('hidden');
+              }
+            });
+        }, 300);
+      } else {
+        patientResults.classList.add('hidden');
+      }
+    });
+    
+    // 点击页面其他地方关闭搜索结果
+    document.addEventListener('click', function(e) {
+      if (!patientSearch.contains(e.target) && !patientResults.contains(e.target)) {
+        patientResults.classList.add('hidden');
+      }
+    });
+    
+    // 清除选中的患者
+    clearPatient.addEventListener('click', function() {
+      patientId.value = '';
+      selectedPatient.classList.add('hidden');
+      // 隐藏传输报告选项
+      document.getElementById('send-to-patient-container').classList.add('hidden');
+      // 确保传输报告选项被取消勾选
+      document.getElementById('send-to-patient').checked = false;
+    });
+    
+    // 表单提交处理
+    document.getElementById('detect-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      // 验证图片是否已选择
+      const fileInput = this.querySelector('input[name="fundus_img"]');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        alert('请选择眼底图片');
+        return;
+      }
+      
+      // 验证至少选择了一个模型
+      const modelCheckboxes = this.querySelectorAll('input[name="models"]:checked');
+      if (modelCheckboxes.length === 0) {
+        alert('请至少选择一个模型');
+        return;
+      }
+      
+      // 验证传输报告选项与患者选择的一致性
+      const sendToPatient = document.getElementById('send-to-patient').checked;
+      const patientId = document.getElementById('patient-id').value;
+      if (sendToPatient && !patientId) {
+        alert('请先选择患者，再选择传输报告');
+        return;
+      }
+      
+      // 显示进度条
+      const progressContainer = document.getElementById('progress-container');
+      const progressBar = document.getElementById('progress-bar');
+      const progressText = document.getElementById('progress-text');
+      progressContainer.classList.remove('hidden');
+      progressBar.style.width = '0%';
+      progressText.textContent = '0%';
+      
+      // 发送表单数据
+      const formData = new FormData(this);
+      
+      fetch(this.action, {
+        method: 'POST',
+        body: formData
+      })
+      .then(response => {
+        console.log('响应状态:', response.status);
+        if (!response.ok) {
+          throw new Error(`服务器响应错误: ${response.status} ${response.statusText}`);
+        }
+        return response.json().catch(() => {
+          throw new Error('服务器返回的不是有效的JSON格式');
+        });
+      })
+      .then(data => {
+        console.log('响应数据:', data);
+        if (data.status === 'success') {
+          // 添加平滑的进度动画
+          let currentProgress = 0;
+          const maxProgress = 90;
+          const animateInterval = setInterval(() => {
+            if (currentProgress < maxProgress) {
+              currentProgress += 2;
+              progressBar.style.width = `${currentProgress}%`;
+              progressText.textContent = `${currentProgress}%`;
+            }
+          }, 100);
+          
+          // 轮询获取进度
+          const pollInterval = setInterval(() => {
+            fetch(`/doctor/progress/?task_id=${data.task_id}`)
+            .then(response => {
+              if (!response.ok) {
+                throw new Error(`获取进度失败: ${response.status} ${response.statusText}`);
+              }
+              return response.json().catch(() => {
+                throw new Error('服务器返回的不是有效的JSON格式');
+              });
+            })
+            .then(progressData => {
+              console.log('进度数据:', progressData);
+              if (typeof progressData.progress === 'object' && progressData.progress.status === 'completed') {
+                clearInterval(pollInterval);
+                clearInterval(animateInterval);
+                // 平滑过渡到100%
+                progressBar.style.width = '100%';
+                progressText.textContent = '100%';
+                // 短暂延迟后显示结果
+                setTimeout(() => {
+                  progressContainer.classList.add('hidden');
+                  const resultsContainer = document.getElementById('results-container');
+                  resultsContainer.classList.remove('hidden');
+                  // 根据是否选择了患者和是否发送报告显示不同的结果信息
+                let resultMessage = '';
+                if (data.send_to_patient && patientId) {
+                  resultMessage = '检测已完成，报告已生成并关联到患者账户，患者已收到通知。';
+                } else if (patientId) {
+                  resultMessage = '检测已完成，报告已生成并关联到患者账户。';
+                } else {
+                  resultMessage = '检测已完成，报告已生成。';
+                }
+                  
+                  // 构建查看详情的链接
+                  const reviewUrl = '/doctor/review/' + data.upload_id;
+                  resultsContainer.innerHTML = `
+                    <div class="rounded-2xl border border-sky-100 bg-sky-50 p-4">
+                      <div class="text-sm font-semibold text-slate-900 mb-2">检测完成</div>
+                      <div class="text-sm text-slate-700">
+                        ${resultMessage}
+                      </div>
+                      <div class="mt-3">
+                        <a href="${reviewUrl}" class="inline-block rounded-2xl border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+                          查看详情
+                        </a>
+                      </div>
+                    </div>
+                    <div class="mt-4 rounded-2xl border border-sky-100 bg-white p-4">
+                      <div class="text-sm font-semibold text-slate-900 mb-2">检测结果</div>
+                      <div class="text-sm text-slate-700">
+                        检测已完成，详细结果请点击上方"查看详情"按钮查看。
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <button type="button" id="new-detection" class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-5 py-2 text-sm font-semibold text-white hover:opacity-95">
+                        继续检测
+                      </button>
+                    </div>
+                  `;
+                  
+                  // 添加继续检测按钮的点击事件
+                  document.getElementById('new-detection').addEventListener('click', function() {
+                    // 重置表单
+                    document.getElementById('detect-form').reset();
+                    // 隐藏结果容器
+                    resultsContainer.classList.add('hidden');
+                    // 重置患者选择
+                    document.getElementById('patient-id').value = '';
+                    document.getElementById('selected-patient').classList.add('hidden');
+                    document.getElementById('send-to-patient-container').classList.add('hidden');
+                  });
+                }, 500);
+              } else if (progressData.progress === 100) {
+                clearInterval(animateInterval);
+                progressBar.style.width = '100%';
+                progressText.textContent = '100%';
+              } else if (typeof progressData.progress === 'number') {
+                clearInterval(animateInterval);
+                currentProgress = progressData.progress;
+                progressBar.style.width = `${currentProgress}%`;
+                progressText.textContent = `${currentProgress}%`;
+              }
+            })
+            .catch(error => {
+              console.error('获取进度失败:', error);
+              clearInterval(pollInterval);
+              clearInterval(animateInterval);
+              progressContainer.classList.add('hidden');
+              alert('获取进度失败: ' + error.message);
+            });
+          }, 200);
+        } else {
+          progressContainer.classList.add('hidden');
+          alert(data.msg || '检测失败，请重试');
+        }
+      })
+      .catch(error => {
+        console.error('上传失败:', error);
+        progressContainer.classList.add('hidden');
+        alert('上传失败: ' + error.message);
+      });
+    });
+  </script>
+{% endblock %}

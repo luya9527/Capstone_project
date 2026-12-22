@@ -1,0 +1,121 @@
+<div id="authOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/40"></div>
+
+<div id="authModal" class="fixed inset-0 z-50 hidden">
+  <div class="mx-auto flex h-full max-w-lg items-center justify-center px-4">
+    <div class="glass w-full rounded-2xl border border-sky-100 shadow-xl">
+      <div class="flex items-center justify-between border-b border-sky-100 px-5 py-4">
+        <div>
+          <div class="text-base font-semibold text-slate-900">登录 / 注册</div>
+          <div class="text-xs text-slate-500">为保障医疗数据安全，请先完成身份验证</div>
+        </div>
+        <button data-close-auth class="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-sky-50">关闭</button>
+      </div>
+
+      <div class="px-5 pt-4">
+        <div class="flex gap-2 rounded-xl bg-sky-50 p-1">
+          <button id="tabLogin" class="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm">登录</button>
+          <button id="tabRegister" class="flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-white/60">注册</button>
+        </div>
+      </div>
+
+      <div class="px-5 pb-5 pt-4">
+        <!-- 登录表单 -->
+        <form id="formLogin" method="post" action="/accounts/login/" class="space-y-3">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}" />
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-600">账号 / 手机号</label>
+            <input name="username" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300" placeholder="请输入用户名或手机号" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-600">密码</label>
+            <input type="password" name="password" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300" placeholder="请输入密码" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-600">账户类型</label>
+            <select name="role" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300">
+              <option value="user">普通用户</option>
+              <option value="doctor">医生</option>
+              <option value="admin">管理员</option>
+            </select>
+          </div>
+          <button class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-sm font-semibold text-white hover:opacity-95">
+            登录
+          </button>
+          <div class="text-xs text-slate-500">提示：医生账号需注册后由管理员审核通过才能登录。</div>
+        </form>
+
+        <!-- 注册表单 -->
+        <form id="formRegister" method="post" action="/accounts/register/" class="hidden space-y-3">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}" />
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-medium text-slate-600">角色 <span class="text-red-500">*</span></label>
+              <select name="role" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300">
+                <option value="user">普通用户</option>
+                <option value="doctor">医生（需管理员审核）</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-medium text-slate-600">手机号 <span class="text-red-500">*</span></label>
+              <input name="phone" type="tel" maxlength="11" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300" placeholder="请输入11位手机号" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-medium text-slate-600">姓名 <span class="text-red-500">*</span></label>
+              <input name="name" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300" placeholder="请输入真实姓名" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-medium text-slate-600">密码 <span class="text-red-500">*</span></label>
+              <input type="password" name="password" class="w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm outline-none focus:border-sky-300" placeholder="请输入密码" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-medium text-slate-600">性别</label>
+              <div class="flex gap-4">
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="radio" name="gender" value="male" checked class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+                  <span>男</span>
+                </label>
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="radio" name="gender" value="female" class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+                  <span>女</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-500 bg-sky-50 rounded-lg px-3 py-2">
+            注册后登录名自动生成：<span class="font-semibold text-sky-700">姓名+手机尾号后4位</span>（如：张三8000）。登录时选择角色即可进入对应账号。
+          </div>
+          <button class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-sm font-semibold text-white hover:opacity-95">
+            注册并登录
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const formLogin = document.getElementById("formLogin");
+    const formRegister = document.getElementById("formRegister");
+    if (!tabLogin || !tabRegister || !formLogin || !formRegister) return;
+
+    function setTab(name) {
+      const isLogin = name === "login";
+      formLogin.classList.toggle("hidden", !isLogin);
+      formRegister.classList.toggle("hidden", isLogin);
+      tabLogin.classList.toggle("bg-white", isLogin);
+      tabLogin.classList.toggle("shadow-sm", isLogin);
+      tabLogin.classList.toggle("text-slate-900", isLogin);
+      tabRegister.classList.toggle("bg-white", !isLogin);
+      tabRegister.classList.toggle("shadow-sm", !isLogin);
+      tabRegister.classList.toggle("text-slate-900", !isLogin);
+    }
+
+    tabLogin.addEventListener("click", () => setTab("login"));
+    tabRegister.addEventListener("click", () => setTab("register"));
+  })();
+</script>

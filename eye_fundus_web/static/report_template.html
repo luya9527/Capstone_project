@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>眼底检测报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { 
+      margin: 0; 
+      padding: 10px; 
+      font-family: 'SimSun', 'Microsoft YaHei', serif;
+      background-color: #f5f5f5;
+    }
+    .report-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 8px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center; 
+      border-bottom: 2px solid #333; 
+      padding-bottom: 10px; 
+      margin-bottom: 20px;
+    }
+    .header h1 {
+      margin: 0; 
+      font-size: 24px; 
+      color: #333;
+    }
+    .header p {
+      margin: 8px 0; 
+      color: #666; 
+      font-size: 12px;
+    }
+    .section {
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-size: 16px; 
+      font-weight: bold; 
+      border-left: 4px solid #0066cc; 
+      padding-left: 10px; 
+      margin-bottom: 10px; 
+      color: #333;
+    }
+    .info-row {
+      margin: 6px 0; 
+      font-size: 14px;
+    }
+    .info-label {
+      font-weight: bold; 
+      display: inline-block; 
+      width: 100px;
+    }
+    .image-container {
+      text-align: center; 
+      margin: 15px 0;
+    }
+    .image-container img {
+      max-width: 100%; 
+      max-height: 300px; 
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    table {
+      width: 100%; 
+      border-collapse: collapse; 
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #ddd; 
+      padding: 4px 6px; 
+      text-align: left;
+    }
+    th {
+      background-color: #f2f2f2; 
+      font-weight: bold;
+    }
+    .diagnosis-box {
+      background-color: #e6f3ff; 
+      padding: 10px; 
+      border-radius: 4px; 
+      margin: 10px 0;
+      border-left: 4px solid #0066cc;
+      font-size: 14px;
+    }
+    .comment-box {
+      background-color: #f9f9f9; 
+      padding: 10px; 
+      border-radius: 4px; 
+      margin: 10px 0;
+      border-left: 4px solid #888;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .footer {
+      margin-top: 25px; 
+      padding-top: 15px; 
+      border-top: 1px solid #ddd; 
+      font-size: 11px; 
+      color: #666; 
+      text-align: center;
+    }
+    .warning {
+      color: #ff6600; 
+      font-size: 13px; 
+      margin-top: 15px; 
+      padding: 10px; 
+      background-color: #fff3e6; 
+      border-radius: 4px;
+      border-left: 4px solid #ff6600;
+      line-height: 1.4;
+    }
+    .chart-container {
+      margin: 15px 0; 
+      height: 280px;
+    }
+    .action-buttons {
+      margin-top: 20px;
+      text-align: center;
+    }
+    .action-buttons button {
+      padding: 8px 16px;
+      margin: 0 8px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .refresh-btn {
+      background-color: #0066cc;
+      color: white;
+    }
+    .refresh-btn:hover {
+      background-color: #0052a3;
+    }
+    .close-btn {
+      background-color: #888;
+      color: white;
+    }
+    .close-btn:hover {
+      background-color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="report-container">
+    <div class="header">
+      <h1>眼底检测报告</h1>
+      <p>EYE健康 - 眼底疾病检测平台</p>
+    </div>
+    
+    <div class="section">
+      <div class="section-title">基本信息</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="info-row"><span class="info-label">患者姓名：</span><span id="patientName"></span></div>
+        <div class="info-row"><span class="info-label">上传时间：</span><span id="uploadDate"></span></div>
+        <div class="info-row" style="grid-column: 1 / -1;"><span class="info-label">报告时间：</span><span id="reportDate"></span></div>
+      </div>
+    </div>
+    
+    <div class="section">
+      <div class="section-title">眼底图像</div>
+      <div class="image-container">
+        <img id="fundusImage" src="" alt="眼底图像">
+      </div>
+    </div>
+    
+    <div class="section">
+      <div class="section-title">AI检测结果</div>
+      <table id="aiResultsTable">
+        <thead>
+          <tr>
+            <th>检测项目</th>
+            <th>结果</th>
+            <th>概率</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- 动态生成 -->
+        </tbody>
+      </table>
+      
+      <!-- 结果可视化图表 -->
+      <div class="chart-container" id="chartContainer">
+        <canvas id="diseaseChart"></canvas>
+      </div>
+    </div>
+    
+    <div class="section">
+      <div class="section-title">医生诊断</div>
+      <div class="diagnosis-box" id="diagnosisBox">
+        <!-- 动态生成 -->
+      </div>
+    </div>
+    
+    <div class="section">
+      <div class="section-title">医生评价</div>
+      <div class="comment-box" id="commentBox">
+        <!-- 动态生成 -->
+      </div>
+    </div>
+    
+    <div class="warning">
+      <strong>免责声明：</strong>本报告仅供参考，不能替代医生的专业诊断。如有疑问，请及时咨询专业医生。
+    </div>
+    
+    <div class="footer">
+      <p>本报告由EYE健康眼底疾病检测平台自动生成</p>
+      <p>报告编号：<span id="reportCode"></span> | 生成时间：<span id="reportDateFooter"></span></p>
+    </div>
+    
+    <div class="action-buttons">
+      <button class="refresh-btn" onclick="window.location.reload()">刷新页面</button>
+      <button class="close-btn" onclick="window.close()">关闭窗口</button>
+    </div>
+  </div>
+  
+  <script>
+    // 从URL参数中获取数据
+    function getDataFromUrl() {
+      console.log('获取URL参数');
+      const urlParams = new URLSearchParams(window.location.search);
+      console.log('URL参数:', urlParams);
+      const dataStr = urlParams.get('data');
+      console.log('数据字符串:', dataStr);
+      if (dataStr) {
+        try {
+          const decodedStr = decodeURIComponent(dataStr);
+          console.log('解码后的数据:', decodedStr);
+          const data = JSON.parse(decodedStr);
+          console.log('解析后的数据:', data);
+          return data;
+        } catch (e) {
+          console.error('解析数据失败:', e);
+          return null;
+        }
+      }
+      console.log('没有找到数据参数');
+      return window.reportData;
+    }
+    
+    // 初始化报告
+    function initReport() {
+      console.log('开始初始化报告');
+      const data = getDataFromUrl();
+      console.log('获取到的数据:', data);
+      if (!data) {
+        console.error('没有找到报告数据');
+        // 使用默认数据进行测试
+        const defaultData = {
+          patientName: '默认患者',
+          uploadDate: '2026-03-28 16:53',
+          reportDate: new Date().toLocaleString('zh-CN'),
+          imageUrl: '',
+          uploadId: '123',
+          diseases: ['健康样本', '年龄相关性黄斑变性(AMD)', '青光眼'],
+          probs: [0.6180, 0.4609, 0.3993],
+          selectedDiagnoses: ['疾病初筛: 健康样本', 'AMD分级: 早期/中期变性(1级)'],
+          doctorComment: '经AI辅助诊断及医生审核，初步诊断为：健康样本、早期/中期变性(1级)。建议患者定期复查，如有不适请及时就医。'
+        };
+        console.log('使用默认数据:', defaultData);
+        fillReportData(defaultData);
+        return;
+      }
+      fillReportData(data);
+    }
+    
+    // 填充报告数据
+    function fillReportData(data) {
+      console.log('填充报告数据:', data);
+      // 填充基本信息
+      document.getElementById('patientName').textContent = data.patientName || '未知';
+      document.getElementById('uploadDate').textContent = data.uploadDate || '未知';
+      document.getElementById('reportDate').textContent = data.reportDate || '未知';
+      document.getElementById('reportDateFooter').textContent = data.reportDate || '未知';
+      document.getElementById('reportCode').textContent = data.reportCode || data.uploadId || '未知';
+      document.getElementById('fundusImage').src = data.imageUrl || '';
+      
+      // 填充AI检测结果
+      const tableBody = document.querySelector('#aiResultsTable tbody');
+      tableBody.innerHTML = '';
+      
+      // 填充初筛结果
+      if (data.diseases && data.diseases.length > 0) {
+        data.diseases.forEach((disease, index) => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${index === 0 ? '疾病初筛' : ''}</td>
+            <td>${disease}</td>
+            <td>${data.probs[index].toFixed(4)}</td>
+          `;
+          tableBody.appendChild(row);
+        });
+      }
+      
+      // 填充分级结果
+      if (data.gradingResults && data.gradingResults.length > 0) {
+        let lastType = '';
+        data.gradingResults.forEach((result, index) => {
+          const row = document.createElement('tr');
+          const [type, details] = result.split(': ');
+          const [label, prob] = details.split(' (');
+          const cleanProb = prob.replace(')', '');
+          // 只有当类型变化时才显示类型标题
+          const displayType = type !== lastType ? type : '';
+          row.innerHTML = `
+            <td>${displayType}</td>
+            <td>${label}</td>
+            <td>${cleanProb}</td>
+          `;
+          tableBody.appendChild(row);
+          lastType = type;
+        });
+      }
+      
+      // 初始化图表
+      try {
+        const ctx = document.getElementById('diseaseChart').getContext('2d');
+        new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: data.diseases || [],
+            datasets: [{
+              label: '预测概率',
+              data: data.probs || [],
+              backgroundColor: 'rgba(54, 162, 235, 0.6)',
+              borderColor: 'rgba(54, 162, 235, 1)',
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                beginAtZero: true,
+                max: 1,
+                title: {
+                  display: true,
+                  text: '概率'
+                }
+              },
+              x: {
+                ticks: {
+                  maxRotation: 45,
+                  minRotation: 45,
+                  font: {
+                    size: 10
+                  }
+                }
+              }
+            },
+            plugins: {
+              legend: {
+                display: false
+              }
+            }
+          }
+        });
+      } catch (e) {
+        console.error('初始化图表失败:', e);
+      }
+      
+      // 填充医生诊断
+      document.getElementById('diagnosisBox').innerHTML = data.selectedDiagnoses ? data.selectedDiagnoses.join('<br>') : '无';
+      
+      // 填充医生评价
+      document.getElementById('commentBox').textContent = data.doctorComment || '无';
+    }
+    
+    // 页面加载完成后初始化
+    window.onload = function() {
+      console.log('页面加载完成');
+      initReport();
+    };
+  </script>
+</body>
+</html>

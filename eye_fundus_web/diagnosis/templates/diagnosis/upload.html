@@ -1,0 +1,216 @@
+<!-- diagnosis/templates/diagnosis/upload.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>眼底影像多病种智能诊断</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 30px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        
+        .upload-box {
+            border: 2px dashed #3498db;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            background-color: #f8f9fa;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-box:hover {
+            border-color: #2980b9;
+            background-color: #e8f4f8;
+        }
+        
+        .upload-box input[type="file"] {
+            display: block;
+            margin: 0 auto 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            width: 80%;
+        }
+        
+        .upload-box button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        
+        .upload-box button:hover {
+            background-color: #2980b9;
+        }
+        
+        #result {
+            margin-top: 30px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            background-color: #f9f9f9;
+            display: none;
+        }
+        
+        #result h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+        
+        #uploadedImg {
+            display: block;
+            max-width: 400px;
+            margin: 0 auto 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        
+        #predResult {
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .disease-item {
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: #f0f8ff;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .loading img {
+            width: 50px;
+            height: 50px;
+        }
+        
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>眼底影像多病种智能诊断系统</h1>
+        
+        <div class="upload-box">
+            <form id="uploadForm" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="file" name="fundus_img" accept=".jpg,.jpeg,.png" required>
+                <div style="margin: 20px 0;">
+                    <label style="display: block; margin-bottom: 10px; font-weight: bold;">选择模型：</label>
+                    <div style="display: flex; gap: 20px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="model_type" value="twin" checked>
+                            双骨干网络模型
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="model_type" value="convnext">
+                            ConvNeXt模型
+                        </label>
+                    </div>
+                </div>
+                <button type="submit">上传并诊断</button>
+            </form>
+        </div>
+        
+        <div class="loading" id="loading">
+            <img src="https://cdnjs.cloudflare.com/ajax/libs/galleriffic/2.0.1/css/loader.gif" alt="加载中">
+            <p>正在分析影像，请稍候...</p>
+        </div>
+        
+        <div id="result">
+            <h3>诊断结果</h3>
+            <img id="uploadedImg" src="" alt="上传的眼底图片">
+            <div id="predResult"></div>
+        </div>
+    </div>
+
+    <script>
+        // 异步上传并显示结果
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // 显示加载状态
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            
+            const formData = new FormData(this);
+            fetch('/fundus/diagnose/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 隐藏加载状态
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.status === 'success') {
+                    // 显示结果区域
+                    document.getElementById('result').style.display = 'block';
+                    // 显示图片
+                    document.getElementById('uploadedImg').src = data.img_url;
+                    // 显示诊断结果
+                    let resultHtml = `<h4>诊断结论（使用模型：${data.model_type === 'twin' ? '双骨干网络模型' : 'ConvNeXt模型'}）：</h4>`;
+                    data.pred_label.forEach((label, index) => {
+                        resultHtml += `<div class="disease-item">
+                            <strong>${index + 1}. ${label}</strong> (概率: ${(data.pred_prob[index] * 100).toFixed(2)}%)
+                        </div>`;
+                    });
+                    document.getElementById('predResult').innerHTML = resultHtml;
+                } else {
+                    document.getElementById('result').style.display = 'block';
+                    document.getElementById('predResult').innerHTML = `<div class="error">诊断失败：${data.msg}</div>`;
+                }
+            })
+            .catch(error => {
+                // 隐藏加载状态
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('result').style.display = 'block';
+                document.getElementById('predResult').innerHTML = `<div class="error">请求错误：${error.message}</div>`;
+            });
+        });
+    </script>
+</body>
+</html>

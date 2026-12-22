@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}EYE健康 - 眼底疾病检测{% endblock %}
+
+{% block content %}
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <section class="lg:col-span-2">
+      <div class="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-sm">
+        <div class="relative h-72 sm:h-80">
+          <div id="carousel" class="h-full">
+            <div class="carousel-slide h-full bg-gradient-to-r from-sky-600 to-blue-800 p-8 text-white">
+              <div class="max-w-md">
+                <div class="text-xs font-semibold tracking-wider text-sky-100">三步完成检测</div>
+                <div class="mt-2 text-2xl font-bold">上传眼底照片 · AI 初筛 · 医生解读</div>
+                <div class="mt-3 text-sm text-sky-50/90">支持历史记录留存与医生绑定管理，帮助你持续追踪眼底健康变化。</div>
+              </div>
+            </div>
+            <div class="carousel-slide hidden h-full bg-gradient-to-r from-cyan-600 to-sky-700 p-8 text-white">
+              <div class="max-w-md">
+                <div class="text-xs font-semibold tracking-wider text-sky-100">数据安全承诺</div>
+                <div class="mt-2 text-2xl font-bold">加密存储 · 权限隔离 · 可追溯审计</div>
+                <div class="mt-3 text-sm text-sky-50/90">多角色权限控制与通知机制，让患者、医生、管理员各司其职。平台通过ISO 27001信息安全管理体系认证，确保用户数据安全。</div>
+                <div class="mt-6 flex gap-4">
+                  <div class="flex items-center gap-2">
+                    <div class="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                      </svg>
+                    </div>
+                    <span class="text-sm">数据加密</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                    </div>
+                    <span class="text-sm">权限控制</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                    </div>
+                    <span class="text-sm">审计追踪</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="carousel-slide hidden h-full bg-gradient-to-r from-sky-500 to-indigo-700 p-8 text-white">
+              <div class="max-w-md">
+                <div class="text-xs font-semibold tracking-wider text-sky-100">合作与背书</div>
+                <div class="mt-2 text-2xl font-bold">临床经验沉淀 · 标准化流程 · 持续迭代</div>
+                <div class="mt-3 text-sm text-sky-50/90">平台支持医生评价与报告解读页面，帮助你读懂每一次检测结果。</div>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnPrev" class="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-white">
+            ‹
+          </button>
+          <button id="btnNext" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-white">
+            ›
+          </button>
+
+          <div class="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
+            <button class="dot h-2 w-2 rounded-full bg-white/90"></button>
+            <button class="dot h-2 w-2 rounded-full bg-white/40"></button>
+            <button class="dot h-2 w-2 rounded-full bg-white/40"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="">
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+        {% if not user.is_authenticated %}
+          <div class="text-lg font-bold text-slate-900">Hi，你好</div>
+          <div class="mt-1 text-sm text-slate-600">欢迎来到 EYE健康</div>
+          <div class="mt-6 grid grid-cols-2 gap-3">
+            <button id="homeLoginBtn" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">登录</button>
+            <button id="homeRegBtn" class="rounded-xl border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">注册</button>
+          </div>
+          <div class="mt-4 rounded-xl bg-sky-50 p-3 text-xs text-slate-600">
+            未登录也可浏览知识库；检测与报告需要登录后使用。
+          </div>
+        {% else %}
+          <div class="text-lg font-bold text-slate-900">你好，{{ user.username }}</div>
+          <div class="mt-1 text-sm text-slate-600">
+            当前身份：{{ user.profile.get_role_display }}
+          </div>
+          <div class="mt-6 space-y-3">
+            {% if user.profile.role == "user" %}
+              <a class="block rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-95" href="/detect/">
+                开始上传检测
+              </a>
+              <a class="block rounded-xl border border-sky-200 px-4 py-2 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50" href="/me/reports/">
+                查看我的报告
+              </a>
+            {% elif user.profile.role == "doctor" %}
+              <a class="block rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-95" href="/doctor/">
+                进入医生工作台
+              </a>
+              <a class="block rounded-xl border border-sky-200 px-4 py-2 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50" href="/doctor/search/">
+                搜索并绑定患者
+              </a>
+            {% else %}
+              <a class="block rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-95" href="/adminpanel/">
+                打开后台仪表盘
+              </a>
+              <a class="block rounded-xl border border-sky-200 px-4 py-2 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50" href="/adminpanel/users/">
+                账号管理
+              </a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+
+  <section class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
+      <div class="text-sm font-semibold text-slate-900">平台简介</div>
+      <div class="mt-2 text-sm text-slate-600">面向患者与医生的眼底 AI 初筛与解读平台，支持历史追踪与绑定管理。平台采用先进的深度学习技术，为用户提供快速、准确的眼底疾病检测服务。</div>
+    </div>
+    <div class="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
+      <div class="text-sm font-semibold text-slate-900">检测流程</div>
+      <div class="mt-2 text-sm text-slate-600">上传照片 → AI 给出风险提示 → 医生补充评价 → 生成可读报告。整个过程仅需几分钟，为用户提供便捷的检测体验。</div>
+    </div>
+    <div class="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
+      <div class="text-sm font-semibold text-slate-900">权威背书</div>
+      <div class="mt-2 text-sm text-slate-600">与XX医院、XX眼科中心等多家医疗机构合作，拥有专业的医生团队提供技术支持，确保检测结果的准确性和可靠性。</div>
+    </div>
+    <div class="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
+      <div class="text-sm font-semibold text-slate-900">数据安全</div>
+      <div class="mt-2 text-sm text-slate-600">采用多重加密技术，确保用户数据安全。严格的权限管理系统，保证只有授权人员才能访问相关信息。</div>
+    </div>
+  </section>
+
+  <!-- 疾病知识库亮点 -->
+  <section class="mt-12">
+    <div class="text-xl font-bold text-slate-900 mb-6">常见眼底疾病</div>
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-lg font-semibold text-slate-900">糖尿病视网膜病变</div>
+        <div class="mt-3 text-sm text-slate-600">糖尿病的常见并发症，可导致视力下降甚至失明。早期症状不明显，定期检测至关重要。</div>
+        <a href="/knowledge/dr/" class="mt-4 inline-block text-sm font-semibold text-sky-700 hover:underline">了解更多 →</a>
+      </div>
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-lg font-semibold text-slate-900">年龄相关性黄斑变性</div>
+        <div class="mt-3 text-sm text-slate-600">老年人视力丧失的主要原因，分为干性和湿性两种类型，早期诊断和治疗可以延缓病情进展。</div>
+        <a href="/knowledge/amd/" class="mt-4 inline-block text-sm font-semibold text-sky-700 hover:underline">了解更多 →</a>
+      </div>
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-lg font-semibold text-slate-900">青光眼</div>
+        <div class="mt-3 text-sm text-slate-600">一种不可逆的致盲性眼病，以眼压升高为主要特征。早期筛查和定期检查对于预防视力丧失至关重要。</div>
+        <a href="/knowledge/glaucoma/" class="mt-4 inline-block text-sm font-semibold text-sky-700 hover:underline">了解更多 →</a>
+      </div>
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-lg font-semibold text-slate-900">高血压视网膜病变</div>
+        <div class="mt-3 text-sm text-slate-600">长期高血压可引起视网膜动脉硬化与出血渗出等改变，严重时可导致视力下降。</div>
+        <a href="/knowledge/htr/" class="mt-4 inline-block text-sm font-semibold text-sky-700 hover:underline">了解更多 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 技术优势 -->
+  <section class="mt-12 rounded-2xl border border-sky-100 bg-gradient-to-r from-sky-50 to-blue-50 p-8 shadow-sm">
+    <div class="text-2xl font-bold text-slate-900 mb-6">技术优势</div>
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
+      <div>
+        <div class="text-xl font-semibold text-slate-900">AI 技术原理</div>
+        <div class="mt-3 text-base text-slate-600">采用最新的Vision Transformer和Swin Transformer架构，结合自注意力机制和多模态融合技术，能够精准识别眼底图像中的病变特征，为医生提供高质量的辅助诊断参考。</div>
+        <a href="/ai-principle/" class="mt-4 inline-block text-base font-semibold text-sky-700 hover:underline">了解技术详情 →</a>
+      </div>
+      <div>
+        <div class="text-xl font-semibold text-slate-900">报告解读</div>
+        <div class="mt-3 text-base text-slate-600">平台提供基于AI技术的详细检测报告解读，包含病变位置标记、风险等级评估和个性化建议，帮助患者全面理解检测结果，做出明智的健康决策。</div>
+        <a href="/report-interpretation/" class="mt-4 inline-block text-base font-semibold text-sky-700 hover:underline">查看解读指南 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 使用指南 -->
+  <section class="mt-12">
+    <div class="text-2xl font-bold text-slate-900 mb-6">使用指南</div>
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-xl font-semibold text-slate-900">拍摄指南</div>
+        <div class="mt-3 text-base text-slate-600">学习如何正确拍摄眼底照片，确保检测结果的准确性。包括设备选择、拍摄姿势、光线要求等详细指导。</div>
+        <a href="/support/guide/" class="mt-4 inline-block text-base font-semibold text-sky-700 hover:underline">查看拍摄指南 →</a>
+      </div>
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="text-xl font-semibold text-slate-900">常见问题</div>
+        <div class="mt-3 text-base text-slate-600">解答用户常见问题，包括检测流程、结果解读、数据安全等方面的疑问，帮助用户更好地使用平台。</div>
+        <a href="/support/faq/" class="mt-4 inline-block text-base font-semibold text-sky-700 hover:underline">查看常见问题 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 合作机构 -->
+  <section class="mt-12 rounded-2xl border border-sky-100 bg-white p-8 shadow-sm">
+    <div class="text-xl font-bold text-slate-900 mb-6">合作机构</div>
+    <div class="grid grid-cols-2 gap-4 md:grid-cols-5">
+      <div class="text-center p-4 border border-sky-100 rounded-xl hover:bg-sky-50 transition-colors">XX医院</div>
+      <div class="text-center p-4 border border-sky-100 rounded-xl hover:bg-sky-50 transition-colors">XX眼科中心</div>
+      <div class="text-center p-4 border border-sky-100 rounded-xl hover:bg-sky-50 transition-colors">XX医学院</div>
+      <div class="text-center p-4 border border-sky-100 rounded-xl hover:bg-sky-50 transition-colors">XX研究机构</div>
+      <div class="text-center p-4 border border-sky-100 rounded-xl hover:bg-sky-50 transition-colors">XX医疗科技</div>
+    </div>
+    <div class="mt-8 text-center">
+      <a href="/about/team/" class="inline-block text-sm font-semibold text-sky-700 hover:underline">查看更多合作机构 →</a>
+    </div>
+  </section>
+
+
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll(".carousel-slide"));
+      const dots = Array.from(document.querySelectorAll(".dot"));
+      const prev = document.getElementById("btnPrev");
+      const next = document.getElementById("btnNext");
+      let idx = 0;
+
+      function render() {
+        slides.forEach((s, i) => s.classList.toggle("hidden", i !== idx));
+        dots.forEach((d, i) => {
+          d.classList.toggle("bg-white/90", i === idx);
+          d.classList.toggle("bg-white/40", i !== idx);
+        });
+      }
+
+      function go(n) {
+        idx = (n + slides.length) % slides.length;
+        render();
+      }
+
+      let timer = setInterval(() => go(idx + 1), 4500);
+      function resetTimer() {
+        clearInterval(timer);
+        timer = setInterval(() => go(idx + 1), 4500);
+      }
+
+      if (prev) prev.addEventListener("click", () => { go(idx - 1); resetTimer(); });
+      if (next) next.addEventListener("click", () => { go(idx + 1); resetTimer(); });
+      dots.forEach((d, i) => d.addEventListener("click", () => { go(i); resetTimer(); }));
+
+      const homeLoginBtn = document.getElementById("homeLoginBtn");
+      const homeRegBtn = document.getElementById("homeRegBtn");
+      const openLogin = document.getElementById("btnOpenLogin");
+      const tabLogin = document.getElementById("tabLogin");
+      const tabRegister = document.getElementById("tabRegister");
+      if (homeLoginBtn && openLogin) homeLoginBtn.addEventListener("click", () => openLogin.click());
+      if (homeRegBtn && openLogin && tabRegister) homeRegBtn.addEventListener("click", () => { openLogin.click(); tabRegister.click(); });
+    })();
+  </script>
+{% endblock %}
+

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}医生工作台 - EYE健康{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 板块展开/收起功能
+    document.querySelectorAll('.toggle-section').forEach(button => {
+      button.addEventListener('click', function() {
+        const section = this.getAttribute('data-section');
+        const content = document.getElementById(`${section}-section`);
+        
+        if (content.style.display === 'none') {
+          content.style.display = 'block';
+          this.textContent = '▼';
+        } else {
+          content.style.display = 'none';
+          this.textContent = '▶';
+        }
+      });
+    });
+  </script>
+{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-lg font-bold text-slate-900">操作</div>
+    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <a class="rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-3 text-center text-sm font-semibold text-white hover:opacity-95" href="/doctor/search/">
+        搜索并绑定患者
+      </a>
+      <a class="rounded-xl border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50" href="{% url 'doctor_detect_page' %}">
+        直接检测
+      </a>
+    </div>
+  </div>
+
+
+
+  <div class="mt-6 rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-lg font-bold text-slate-900">搜索</div>
+    <form class="mt-4 flex gap-2" method="get">
+      <input type="text" name="q" value="{{ q }}" placeholder="搜索患者账号或手机号" class="flex-1 rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" />
+      <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">搜索</button>
+    </form>
+  </div>
+  
+  <!-- 待处理上传 -->
+  <div class="mt-6">
+    <section class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between">
+        <button class="toggle-section mr-2 text-slate-600 hover:text-slate-900" data-section="pending">▼</button>
+        <div class="text-lg font-bold text-slate-900">待处理上传</div>
+        <div class="text-sm font-semibold text-slate-600">{{ pending_uploads|length }} 个待处理</div>
+      </div>
+
+      <div id="pending-section" class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% for upload in pending_uploads|slice:':10' %}
+          <div class="flex items-center gap-4 rounded-2xl border border-sky-100 p-4 hover:bg-sky-50/40">
+            <a href="/doctor/review/{{ upload.id }}/" class="flex-1 flex items-center gap-4">
+              <img class="h-16 w-16 rounded-xl object-cover" src="{{ upload.image.url }}" alt="fundus" />
+              <div class="flex-1">
+                <div class="text-sm font-semibold text-slate-900">{% if upload.patient %}患者：{{ upload.patient.username }}{% else %}医生上传{% endif %}</div>
+                <div class="mt-1 text-xs text-slate-600">上传时间：{{ upload.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              <div class="text-xs font-semibold text-amber-700">待处理</div>
+            </a>
+            <div class="flex gap-2">
+              <form method="post" action="/doctor/upload/{{ upload.id }}/update-status/" class="ml-2">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl border border-sky-200 bg-white px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50">
+                  标记为已处理
+                </button>
+              </form>
+              <form method="post" action="/doctor/upload/{{ upload.id }}/delete/" class="ml-2">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onclick="return confirm('确定要删除这个报告吗？');">
+                  删除
+                </button>
+              </form>
+            </div>
+          </div>
+        {% empty %}
+          <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">暂无待处理的上传</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <!-- 已处理上传 -->
+  <div class="mt-6">
+    <section class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between">
+        <button class="toggle-section mr-2 text-slate-600 hover:text-slate-900" data-section="processed">▼</button>
+        <div class="text-lg font-bold text-slate-900">已处理上传</div>
+        <div class="text-sm font-semibold text-slate-600">{{ processed_uploads|length }} 个已处理</div>
+      </div>
+
+      <div id="processed-section" class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% for upload in processed_uploads|slice:':10' %}
+          <div class="flex items-center gap-4 rounded-2xl border border-sky-100 p-4 hover:bg-sky-50/40">
+            <a href="/doctor/review/{{ upload.id }}/" class="flex-1 flex items-center gap-4">
+              <img class="h-16 w-16 rounded-xl object-cover" src="{{ upload.image.url }}" alt="fundus" />
+              <div class="flex-1">
+                <div class="text-sm font-semibold text-slate-900">{% if upload.patient %}患者：{{ upload.patient.username }}{% else %}医生上传{% endif %}</div>
+                <div class="mt-1 text-xs text-slate-600">上传时间：{{ upload.created_at|date:"Y-m-d H:i" }}</div>
+                <div class="mt-1 text-xs text-slate-600">处理时间：{{ upload.reviewed_at|date:"Y-m-d H:i" }}</div>
+                {% if upload.ai_result and upload.ai_result.models_used %}
+                  <div class="mt-1 text-xs text-slate-600">使用模型：{{ upload.ai_result.models_used|join:", " }}</div>
+                {% endif %}
+                <div class="mt-1 text-xs text-slate-600">
+                  发送报告：{% if upload.is_reported %}是{% else %}否{% endif %}
+                </div>
+              </div>
+              <div class="text-xs font-semibold text-green-700">已处理</div>
+            </a>
+            <div class="flex gap-2">
+              <form method="post" action="/doctor/upload/{{ upload.id }}/update-status/" class="ml-2">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl border border-sky-200 bg-white px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50">
+                  标记为未处理
+                </button>
+              </form>
+              <form method="post" action="/doctor/upload/{{ upload.id }}/delete/" class="ml-2">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onclick="return confirm('确定要删除这个报告吗？');">
+                  删除
+                </button>
+              </form>
+            </div>
+          </div>
+        {% empty %}
+          <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">暂无已处理的上传</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <!-- 历史检测 -->
+  <div class="mt-6">
+    <section class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between">
+        <button class="toggle-section mr-2 text-slate-600 hover:text-slate-900" data-section="history">▼</button>
+        <div class="text-lg font-bold text-slate-900">历史检测</div>
+        <div class="text-sm font-semibold text-slate-600">{{ all_uploads|length }} 条记录</div>
+      </div>
+
+      <div id="history-section" class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% for upload in all_uploads|slice:':10' %}
+          <div class="flex items-center gap-4 rounded-2xl border border-sky-100 p-4 hover:bg-sky-50/40">
+            <a href="/doctor/review/{{ upload.id }}/" class="flex-1 flex items-center gap-4">
+              <img class="h-16 w-16 rounded-xl object-cover" src="{{ upload.image.url }}" alt="fundus" />
+              <div class="flex-1">
+                <div class="text-sm font-semibold text-slate-900">
+                  {% if upload.patient %}
+                    患者：{{ upload.patient.username }}
+                  {% else %}
+                    医生上传
+                  {% endif %}
+                </div>
+                <div class="mt-1 text-xs text-slate-600">上传时间：{{ upload.created_at|date:"Y-m-d H:i" }}</div>
+                {% if upload.reviewed_at %}
+                  <div class="mt-1 text-xs text-slate-600">处理时间：{{ upload.reviewed_at|date:"Y-m-d H:i" }}</div>
+                {% endif %}
+                <div class="mt-1 text-xs text-slate-600">
+                  状态：{% if upload.status == 'pending' %}待处理{% else %}已处理{% endif %}
+                </div>
+                <div class="mt-1 text-xs text-slate-600">
+                  发送报告：{% if upload.is_reported %}是{% else %}否{% endif %}
+                </div>
+              </div>
+              <div class="text-xs font-semibold {% if upload.status == 'pending' %}text-amber-700{% else %}text-green-700{% endif %}">
+                {% if upload.status == 'pending' %}待处理{% else %}已处理{% endif %}
+              </div>
+            </a>
+            <div class="flex gap-2">
+              <form method="post" action="/doctor/upload/{{ upload.id }}/delete/" class="ml-2">
+                {% csrf_token %}
+                <button type="submit" class="rounded-xl border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50" onclick="return confirm('确定要删除这个报告吗？');">
+                  删除
+                </button>
+              </form>
+            </div>
+          </div>
+        {% empty %}
+          <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">暂无历史检测记录</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <!-- 已绑定患者 -->
+  <div class="mt-6">
+    <section class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between">
+        <button class="toggle-section mr-2 text-slate-600 hover:text-slate-900" data-section="patients">▼</button>
+        <div class="text-lg font-bold text-slate-900">已绑定患者</div>
+        <div class="text-sm font-semibold text-slate-600">{{ accepted_patients|length }} 位患者</div>
+      </div>
+
+      <div id="patients-section" class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% for binding in accepted_patients|slice:':10' %}
+          <div class="flex items-center justify-between rounded-2xl border border-sky-100 p-4 hover:bg-sky-50/40">
+            <div>
+              <div class="text-sm font-semibold text-slate-900">{{ binding.patient.username }}</div>
+              {% if binding.patient.profile.phone %}
+                <div class="mt-1 text-xs text-slate-600">手机号：{{ binding.patient.profile.phone }}</div>
+              {% endif %}
+              <div class="mt-1 text-xs text-slate-600">绑定时间：{{ binding.responded_at|date:"Y-m-d" }}</div>
+            </div>
+            <form method="post" action="/doctor/unbind-patient/{{ binding.patient.id }}/" class="ml-2">
+              {% csrf_token %}
+              <button type="submit" class="rounded-xl border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50" onclick="return confirm('确定要解除与患者 {{ binding.patient.username }} 的绑定关系吗？');">
+                解绑
+              </button>
+            </form>
+          </div>
+        {% empty %}
+          <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">暂无已绑定的患者</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+
+{% endblock %}

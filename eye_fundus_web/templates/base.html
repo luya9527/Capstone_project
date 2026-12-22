@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}EYE健康{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* 下拉菜单样式 */
+      .dropdown {
+        position: relative;
+        display: inline-block;
+      }
+      
+      .dropdown-menu {
+        position: absolute;
+        z-index: 1000;
+        display: none;
+        min-width: 180px;
+        background-color: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        padding: 0.5rem 0;
+        margin-top: 0;
+        transition: all 0.2s ease;
+      }
+      
+      .dropdown:hover .dropdown-menu {
+        display: block;
+      }
+      
+      .dropdown-menu:hover {
+        display: block;
+      }
+      
+      .dropdown-menu a {
+        display: block;
+        padding: 0.5rem 1rem;
+        text-decoration: none;
+        color: #334155;
+        font-size: 0.875rem;
+        transition: background-color 0.2s ease;
+      }
+      
+      .dropdown-menu a:hover {
+        background-color: #f0f9ff;
+      }
+      
+      /* 登录弹窗样式 */
+      .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 2000;
+      }
+      
+      .modal-content {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        width: 90%;
+        max-width: 400px;
+        padding: 2rem;
+      }
+      
+      .modal-close {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        cursor: pointer;
+        font-size: 1.5rem;
+        color: #64748b;
+      }
+      
+      .modal-close:hover {
+        color: #334155;
+      }
+      
+      /* 玻璃效果 */
+      .glass {
+        backdrop-filter: blur(10px);
+        background: rgba(255, 255, 255, 0.75);
+      }
+      
+      /* 渐变按钮 */
+      .gradient-btn {
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: white;
+        transition: all 0.3s ease;
+      }
+      
+      .gradient-btn:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+      }
+    </style>
+    {% block head %}{% endblock %}
+  </head>
+  <body class="min-h-screen bg-gradient-to-b from-sky-50 to-white text-slate-800">
+    <header class="sticky top-0 z-40 border-b border-sky-100 bg-white/85 backdrop-blur">
+      <div class="mx-auto max-w-6xl px-4">
+        <div class="flex h-16 items-center justify-between">
+          <!-- Logo 区域 -->
+          <a href="/" class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center">
+              <span class="text-white font-bold text-xl">E</span>
+            </div>
+            <div class="leading-tight">
+              <div class="text-lg font-semibold text-slate-900">EYE健康</div>
+              <div class="text-xs text-slate-500">眼底疾病检测平台</div>
+            </div>
+          </a>
+
+          <!-- 导航菜单 -->
+          <nav class="hidden items-center gap-6 md:flex">
+            <!-- 疾病知识库 -->
+            <div class="dropdown">
+              <a href="/knowledge/" class="rounded-lg px-3 py-2 text-sm font-medium hover:bg-sky-50 text-slate-700">疾病知识库</a>
+              <div class="dropdown-menu">
+                <a href="/knowledge/dr/">糖尿病视网膜病变</a>
+                <a href="/knowledge/amd/">年龄相关性黄斑变性</a>
+                <a href="/knowledge/glaucoma/">青光眼</a>
+                <a href="/knowledge/myopia/">近视</a>
+                <a href="/knowledge/rvo/">视网膜静脉阻塞</a>
+                <a href="/knowledge/lasik/">LASIK斑</a>
+                <a href="/knowledge/htr/">高血压视网膜病变</a>
+                <a href="/knowledge/cataract/">白内障</a>
+              </div>
+            </div>
+            
+            <!-- 检测报告解读 -->
+            <a class="text-sm font-medium hover:text-sky-700" href="/report-interpretation/">检测报告解读</a>
+            
+            <!-- AI 技术原理 -->
+            <a class="text-sm font-medium hover:text-sky-700" href="/ai-principle/">AI 技术原理</a>
+
+            <!-- 使用指南与支持 -->
+            <div class="dropdown">
+              <a href="/support/" class="rounded-lg px-3 py-2 text-sm font-medium hover:bg-sky-50 text-slate-700">使用指南与支持</a>
+              <div class="dropdown-menu">
+                <a href="/support/guide/">拍摄指南</a>
+                <a href="/support/faq/">常见问题 (FAQ)</a>
+                <a href="/support/help/">在线客服/帮助</a>
+              </div>
+            </div>
+
+            <!-- 关于我们 -->
+            <div class="dropdown">
+              <a href="/about/" class="rounded-lg px-3 py-2 text-sm font-medium hover:bg-sky-50 text-slate-700">关于我们</a>
+              <div class="dropdown-menu">
+                <a href="/about/intro/">机构介绍</a>
+                <a href="/about/team/">合作医院/专家团队</a>
+                <a href="/about/contact/">联系我们</a>
+              </div>
+            </div>
+          </nav>
+
+          <!-- 用户区域 -->
+          <div class="flex items-center gap-3">
+            <!-- 通知 -->
+            <a href="/notifications/" class="relative hidden rounded-lg px-3 py-2 text-sm font-medium hover:bg-sky-50 md:inline-flex">
+              通知
+              {% if nav_unread_total %}
+                <span class="absolute right-1 top-1 inline-block h-2 w-2 rounded-full bg-rose-500"></span>
+              {% endif %}
+            </a>
+
+            <!-- 立即检测/工作台按钮 -->
+            {% if user.is_authenticated and user.profile.role == "admin" %}
+              <a href="/adminpanel/" class="gradient-btn rounded-xl px-5 py-2 text-sm font-semibold shadow-sm inline-block">
+                工作台
+              </a>
+            {% else %}
+              <button
+                id="btnDetectNow"
+                data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}"
+                class="gradient-btn rounded-xl px-5 py-2 text-sm font-semibold shadow-sm"
+              >
+                立即检测
+              </button>
+            {% endif %}
+
+            <!-- 用户菜单 -->
+            <div class="dropdown">
+              {% if not user.is_authenticated %}
+                <button id="btnOpenLogin" class="rounded-xl border border-sky-200 px-3 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+                  登录/注册
+                </button>
+              {% else %}
+                <button class="rounded-xl border border-sky-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 flex items-center gap-2">
+                  <span>{{ user.profile.nickname|default:user.username }}</span>
+                  <span>·</span>
+                  <span>个人中心</span>
+                </button>
+                <div class="dropdown-menu right-0 left-auto">
+                  {% if user.profile.role == "user" %}
+                    <a href="/me/reports/">
+                      我的报告
+                      {% if nav_unread_by_type.new_report %}
+                        <span class="ml-2 inline-flex h-2 w-2 rounded-full bg-rose-500 align-middle"></span>
+                      {% endif %}
+                    </a>
+                    <a href="/me/bindings/">医生绑定申请</a>
+                    <a href="/detect/">上传检测</a>
+                    <a href="/me/profile/">个人资料</a>
+                    <a href="/me/password/">修改密码</a>
+                  {% elif user.profile.role == "doctor" %}
+                    <a href="/doctor/">
+                      医生工作台
+                      {% if nav_unread_by_type.new_upload %}
+                        <span class="ml-2 inline-flex h-2 w-2 rounded-full bg-rose-500 align-middle"></span>
+                      {% endif %}
+                    </a>
+                    <a href="/doctor/search/">绑定患者</a>
+                    <a href="/me/profile/">个人资料</a>
+                    <a href="/me/password/">修改密码</a>
+                  {% else %}
+                    <a href="/adminpanel/">后台仪表盘</a>
+                    <a href="/adminpanel/users/">账号管理</a>
+                    <a href="/adminpanel/uploads/">记录管理</a>
+                    <a href="/me/profile/">个人资料</a>
+                    <a href="/me/password/">修改密码</a>
+                    {% endif %}
+                  <form method="post" action="/accounts/logout/" class="border-t border-sky-100">
+                    {% csrf_token %}
+                    <button class="block w-full px-4 py-2 text-left text-sm hover:bg-sky-50">退出登录</button>
+                  </form>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 登录/注册弹窗 -->
+    <div id="authModal" class="modal">
+      <div class="modal-content">
+        <span class="modal-close" id="btnCloseModal">&times;</span>
+        <h2 class="text-2xl font-bold text-center mb-6 text-slate-900">登录 / 注册</h2>
+        <div class="mb-4 flex border-b">
+          <button id="tabLogin" class="flex-1 py-2 font-medium border-b-2 border-sky-500 text-sky-600">登录</button>
+          <button id="tabRegister" class="flex-1 py-2 font-medium text-slate-500">注册</button>
+        </div>
+        
+        <!-- 登录表单 -->
+        <form id="formLogin" method="post" action="/accounts/login/" class="space-y-4">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}" />
+          <div id="loginError" class="text-sm text-red-600 hidden"></div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">账号 / 手机号</label>
+            <input name="username" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入用户名或手机号" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">密码</label>
+            <input type="password" name="password" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入密码" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">账户类型</label>
+            <select name="role" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+              <option value="user">普通用户</option>
+              <option value="doctor">医生</option>
+              <option value="admin">管理员</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full gradient-btn rounded-lg py-2 text-sm font-semibold">登录</button>
+          <div class="text-xs text-slate-500">提示：医生账号需注册后由管理员审核通过才能登录。</div>
+        </form>
+        
+        <!-- 注册表单 -->
+        <form id="formRegister" method="post" action="/accounts/register/" class="space-y-4 hidden">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}" />
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">角色</label>
+            <select name="role" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+              <option value="user">普通用户</option>
+              <option value="doctor">医生（需管理员审核）</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">手机号 <span class="text-red-500">*</span></label>
+            <input name="phone" type="tel" maxlength="11" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入11位手机号" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">姓名 <span class="text-red-500">*</span></label>
+            <input name="name" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入真实姓名" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">密码 <span class="text-red-500">*</span></label>
+            <input type="password" name="password" class="w-full rounded-lg border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入密码" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">性别</label>
+            <div class="flex gap-4">
+              <label class="flex items-center gap-2 text-sm">
+                <input type="radio" name="gender" value="male" checked class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+                <span>男</span>
+              </label>
+              <label class="flex items-center gap-2 text-sm">
+                <input type="radio" name="gender" value="female" class="rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+                <span>女</span>
+              </label>
+            </div>
+          </div>
+          <div class="text-xs text-slate-500 bg-sky-50 rounded-lg px-3 py-2">
+            注册后登录名自动生成：<span class="font-semibold text-sky-700">姓名+手机尾号后4位</span>（如：张三8000）。登录时选择角色即可进入对应账号。
+          </div>
+          <button type="submit" class="w-full gradient-btn rounded-lg py-2 text-sm font-semibold">注册并登录</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 消息提示 -->
+    {% if messages %}
+      <div class="mx-auto max-w-6xl px-4 pt-4">
+        {% for message in messages %}
+          <div class="mb-2 rounded-xl border border-sky-100 bg-white px-4 py-3 text-sm shadow-sm">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- 主内容区域 -->
+    <main class="mx-auto max-w-6xl px-4 py-8 min-h-[calc(100vh-300px)]">
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- 底部导航栏 -->
+    <footer class="bg-slate-900 text-slate-300 mt-auto">
+      <div class="mx-auto max-w-6xl px-2 py-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          <!-- 品牌区域 -->
+          <div class="col-span-2 md:col-span-1">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center">
+                <span class="text-white font-bold text-lg">E</span>
+              </div>
+              <div class="leading-tight">
+                <div class="text-lg font-semibold text-white">EYE健康</div>
+                <div class="text-sm text-slate-400">眼底疾病检测平台</div>
+              </div>
+            </div>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              基于深度学习的智能眼底疾病检测系统，辅助医生进行疾病筛查与诊断。
+            </p>
+          </div>
+          
+          <!-- 产品服务 -->
+          <div>
+            <h3 class="text-white font-semibold mb-2 text-base">产品服务</h3>
+            <ul class="space-y-1 text-sm">
+              <li><a href="/knowledge/" class="hover:text-sky-400 transition-colors">疾病知识库</a></li>
+              <li><a href="/detect/" class="hover:text-sky-400 transition-colors">AI检测服务</a></li>
+              <li><a href="/report-interpretation/" class="hover:text-sky-400 transition-colors">报告解读</a></li>
+              <li><a href="/ai-principle/" class="hover:text-sky-400 transition-colors">技术原理</a></li>
+            </ul>
+          </div>
+          
+          <!-- 帮助支持 -->
+          <div>
+            <h3 class="text-white font-semibold mb-2 text-base">帮助支持</h3>
+            <ul class="space-y-1 text-sm">
+              <li><a href="/support/guide/" class="hover:text-sky-400 transition-colors">使用指南</a></li>
+              <li><a href="/support/faq/" class="hover:text-sky-400 transition-colors">常见问题</a></li>
+              <li><a href="/support/help/" class="hover:text-sky-400 transition-colors">在线客服</a></li>
+              <li><a href="/about/contact/" class="hover:text-sky-400 transition-colors">联系我们</a></li>
+            </ul>
+          </div>
+          
+          <!-- 关于我们 -->
+          <div>
+            <h3 class="text-white font-semibold mb-2 text-base">关于我们</h3>
+            <ul class="space-y-1 text-sm">
+              <li><a href="/about/intro/" class="hover:text-sky-400 transition-colors">平台介绍</a></li>
+              <li><a href="/about/team/" class="hover:text-sky-400 transition-colors">专家团队</a></li>
+              <li><a href="/about/" class="hover:text-sky-400 transition-colors">关于我们</a></li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- 学习使用声明 -->
+        <div class="mt-3 pt-3 border-t border-slate-700">
+          <div class="bg-amber-500/10 border border-amber-500/20 rounded p-1.5 mb-2">
+            <div class="flex items-center gap-2">
+              <svg class="w-3.5 h-3.5 text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+              <div class="flex-1">
+                <p class="text-amber-200 text-xs leading-tight">
+                  学习使用声明：本网站仅供学习和研究使用，所有检测功能和诊断结果均为演示性质，不构成真实医疗诊断建议。如需进行真实的眼底疾病检测和诊断，请前往正规医疗机构就诊。
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 版权信息 -->
+          <div class="flex flex-col md:flex-row justify-between items-center gap-2 text-sm text-slate-500">
+            <p>&copy; 2026 EYE健康 眼底疾病检测平台. All rights reserved.</p>
+            <div class="flex items-center gap-3">
+              <a href="/privacy/" class="hover:text-slate-300 transition-colors">隐私政策</a>
+              <span class="text-slate-600">|</span>
+              <a href="/terms/" class="hover:text-slate-300 transition-colors">使用条款</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 脚本 -->
+    <script>
+      (function () {
+        // 登录弹窗
+        const btnOpenLogin = document.getElementById("btnOpenLogin");
+        const btnCloseModal = document.getElementById("btnCloseModal");
+        const authModal = document.getElementById("authModal");
+        const tabLogin = document.getElementById("tabLogin");
+        const tabRegister = document.getElementById("tabRegister");
+        const formLogin = document.getElementById("formLogin");
+        const formRegister = document.getElementById("formRegister");
+        const loginError = document.getElementById("loginError");
+        
+        // 立即检测按钮
+        const btnDetect = document.getElementById("btnDetectNow");
+        
+        // 打开登录弹窗
+        if (btnOpenLogin) {
+          btnOpenLogin.addEventListener("click", function() {
+            authModal.style.display = "block";
+          });
+        }
+        
+        // 关闭登录弹窗
+        if (btnCloseModal) {
+          btnCloseModal.addEventListener("click", function() {
+            authModal.style.display = "none";
+          });
+        }
+        
+        // 点击弹窗外部关闭（仅当点击而非拖动时）
+        let isDragging = false;
+        
+        // 监听鼠标按下事件
+        window.addEventListener("mousedown", function(event) {
+          isDragging = false;
+        });
+        
+        // 监听鼠标移动事件
+        window.addEventListener("mousemove", function(event) {
+          isDragging = true;
+        });
+        
+        // 监听点击事件，只有当不是拖动时才关闭
+        window.addEventListener("click", function(event) {
+          if (event.target == authModal && !isDragging) {
+            authModal.style.display = "none";
+          }
+        });
+        
+        // 切换登录/注册标签
+        if (tabLogin && tabRegister && formLogin && formRegister) {
+          tabLogin.addEventListener("click", function() {
+            formLogin.classList.remove("hidden");
+            formRegister.classList.add("hidden");
+            tabLogin.classList.add("border-b-2", "border-sky-500", "text-sky-600");
+            tabLogin.classList.remove("text-slate-500");
+            tabRegister.classList.remove("border-b-2", "border-sky-500", "text-sky-600");
+            tabRegister.classList.add("text-slate-500");
+            // 切换标签时隐藏错误信息
+            if (loginError) {
+              loginError.classList.add("hidden");
+            }
+          });
+          
+          tabRegister.addEventListener("click", function() {
+            formRegister.classList.remove("hidden");
+            formLogin.classList.add("hidden");
+            tabRegister.classList.add("border-b-2", "border-sky-500", "text-sky-600");
+            tabRegister.classList.remove("text-slate-500");
+            tabLogin.classList.remove("border-b-2", "border-sky-500", "text-sky-600");
+            tabLogin.classList.add("text-slate-500");
+          });
+        }
+        
+        // 登录表单提交
+        if (formLogin) {
+          formLogin.addEventListener("submit", function(e) {
+            e.preventDefault();
+            
+            // 隐藏之前的错误信息
+            if (loginError) {
+              loginError.classList.add("hidden");
+            }
+            
+            // 收集表单数据
+            const formData = new FormData(formLogin);
+            const csrfToken = formData.get("csrfmiddlewaretoken");
+            
+            // 发送AJAX请求
+            fetch("/accounts/login/", {
+              method: "POST",
+              headers: {
+                "X-CSRFToken": csrfToken,
+                "X-Requested-With": "XMLHttpRequest"
+              },
+              body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+              if (data.ok) {
+                // 登录成功，重定向到目标页面
+                const nextUrl = formData.get("next") || window.location.href;
+                window.location.href = nextUrl;
+              } else {
+                // 登录失败，显示错误信息
+                if (loginError) {
+                  loginError.textContent = data.msg || "登录失败";
+                  loginError.classList.remove("hidden");
+                }
+              }
+            })
+            .catch(error => {
+              console.error("登录请求失败:", error);
+              if (loginError) {
+                loginError.textContent = "网络错误，请稍后重试";
+                loginError.classList.remove("hidden");
+              }
+            });
+          });
+        }
+        
+        // 立即检测按钮
+        if (btnDetect) {
+          btnDetect.addEventListener("click", function () {
+            const authed = btnDetect.getAttribute("data-auth") === "1";
+            if (!authed) {
+              authModal.style.display = "block";
+              return;
+            }
+            window.location.href = "/detect/";
+          });
+        }
+      })();
+    </script>
+
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

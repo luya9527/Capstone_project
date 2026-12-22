@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}通知 - EYE健康{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="flex items-center justify-between">
+      <div class="text-xl font-bold text-slate-900">通知</div>
+      <form method="post" action="/notifications/mark-read/" class="inline">
+        {% csrf_token %}
+        <button type="submit" class="text-sm font-semibold text-sky-700 hover:underline">标记全部已读</button>
+      </form>
+    </div>
+
+    <div class="mt-4 space-y-3">
+      {% for item in items %}
+        {% if item.type == 'new_upload' and item.upload %}
+          <a href="/doctor/review/{{ item.upload.id }}/" class="block rounded-2xl border border-sky-100 p-4 {% if not item.is_read %}bg-sky-50/40 hover:bg-sky-50{% else %}hover:bg-sky-50/20{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-slate-900">新上传待处理</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </a>
+        {% elif item.type == 'binding_request' and item.binding %}
+          <a href="/me/bindings/" class="block rounded-2xl border border-sky-100 p-4 {% if not item.is_read %}bg-sky-50/40 hover:bg-sky-50{% else %}hover:bg-sky-50/20{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-slate-900">绑定申请</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </a>
+        {% elif item.type == 'new_report' and item.upload %}
+          <a href="/me/reports/{{ item.upload.id }}/" class="block rounded-2xl border border-sky-100 p-4 {% if not item.is_read %}bg-sky-50/40 hover:bg-sky-50{% else %}hover:bg-sky-50/20{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-slate-900">新报告</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </a>
+        {% elif item.type == 'unbinding_request' and item.binding %}
+          <a href="/me/bindings/" class="block rounded-2xl border border-rose-100 p-4 {% if not item.is_read %}bg-rose-50/40 hover:bg-rose-50{% else %}hover:bg-rose-50/20{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-rose-700">解绑申请</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </a>
+        {% elif item.type == 'unbinding_accepted' %}
+          <div class="block rounded-2xl border border-emerald-100 p-4 {% if not item.is_read %}bg-emerald-50/40{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-emerald-700">解绑已同意</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </div>
+        {% elif item.type == 'unbinding_rejected' %}
+          <div class="block rounded-2xl border border-amber-100 p-4 {% if not item.is_read %}bg-amber-50/40{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-amber-700">解绑已拒绝</div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="rounded-2xl border border-sky-100 p-4 {% if not item.is_read %}bg-sky-50/40{% endif %}" onclick="markNotificationAsRead({{ item.id }})">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="text-sm font-semibold text-slate-900">
+                  {% if item.type == 'binding_accepted' %}绑定已同意
+                  {% else %}系统通知{% endif %}
+                </div>
+                <div class="mt-1 text-sm text-slate-600">{{ item.message }}</div>
+                <div class="mt-2 text-xs text-slate-500">{{ item.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              {% if not item.is_read %}
+                <span class="inline-block h-2 w-2 rounded-full bg-rose-500" id="notification-dot-{{ item.id }}"></span>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      {% empty %}
+        <div class="rounded-xl bg-sky-50 p-4 text-sm text-slate-600">暂无通知</div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 标记通知为已读
+    function markNotificationAsRead(notificationId) {
+      // 发送AJAX请求标记为已读
+      fetch(`/notifications/${notificationId}/mark-read/`, {
+        method: 'POST',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRFToken': '{{ csrf_token }}'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.ok) {
+          // 移除红点
+          const dotElement = document.getElementById(`notification-dot-${notificationId}`);
+          if (dotElement) {
+            dotElement.remove();
+          }
+          // 移除背景高亮
+          const notificationElement = document.querySelector(`a[onclick="markNotificationAsRead(${notificationId})"]`) || 
+                                   document.querySelector(`div[onclick="markNotificationAsRead(${notificationId})"]`);
+          if (notificationElement) {
+            notificationElement.classList.remove('bg-sky-50/40');
+            notificationElement.classList.add('hover:bg-sky-50/20');
+          }
+        }
+      })
+      .catch(error => {
+        console.error('标记已读失败:', error);
+      });
+    }
+  </script>
+{% endblock %}

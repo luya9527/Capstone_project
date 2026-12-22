@@ -1,0 +1,24 @@
+# Python版本要求
+# Python 3.12+
+
+# 基础库
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.4.2
+matplotlib==3.8.4
+scipy==1.12.0
+
+# 图像处理
+opencv-python==4.9.0.80
+Pillow==10.3.0
+
+# 深度学习
+torch==2.2.2
+torchvision==0.17.2
+timm==0.9.16
+
+# 工具库
+tqdm==4.66.4
+
+# Web框架
+Django==4.2.11

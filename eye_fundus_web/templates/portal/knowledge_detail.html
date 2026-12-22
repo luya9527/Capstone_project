@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ item.title }} - 疾病知识库{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-xs font-semibold tracking-wider text-sky-700">疾病知识库</div>
+    <div class="mt-2 text-2xl font-bold text-slate-900">{{ item.title }}</div>
+    <div class="mt-2 text-sm text-slate-600">{{ item.summary }}</div>
+    <div class="mt-4">
+      <a href="/knowledge/" class="text-sm font-semibold text-sky-700 hover:underline">← 返回列表</a>
+    </div>
+  </div>
+
+  <!-- 图片查看浮窗 -->
+  <div id="imageModal" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center">
+    <div class="relative max-w-4xl max-h-[90vh]">
+      <button id="closeModal" class="absolute top-4 right-4 text-white bg-black/50 rounded-full p-2 hover:bg-black/70">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <div class="relative">
+        <img id="modalImage" src="" alt="高清眼底图像" class="max-w-full max-h-[90vh] object-contain cursor-move" data-zoom="1" style="transform-origin: center;">
+        <div class="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
+          <button id="resetZoom" class="bg-white/20 text-white px-4 py-2 rounded-full hover:bg-white/30">
+            重置
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 眼底图像和特征描述 -->
+  <div class="mt-6 rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-lg font-semibold text-slate-900 mb-4">眼底图像特征</div>
+    
+    {% if slug == "dr" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/dr_fundus.jpg" alt="糖尿病视网膜病变眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/dr_fundus.jpg')">
+        <div class="mt-2 text-sm text-slate-500 text-center">糖尿病视网膜病变眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 微动脉瘤：视网膜上出现的小圆形红点，是糖尿病视网膜病变的早期特征</li>
+          <li>• 出血点：视网膜血管破裂导致的点状或片状出血</li>
+          <li>• 硬性渗出：视网膜上的黄色蜡样渗出物，由血浆脂蛋白沉积形成</li>
+          <li>• 软性渗出：棉絮状白斑，由视网膜神经纤维层缺血性坏死引起</li>
+          <li>• 新生血管：晚期出现的异常血管，容易破裂出血</li>
+          <li>• 视网膜水肿：视网膜增厚，导致视力下降</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "amd" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/amd_fundus.JPG" alt="年龄相关性黄斑变性眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/amd_fundus.JPG')">
+        <div class="mt-2 text-sm text-slate-500 text-center">年龄相关性黄斑变性眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 玻璃膜疣（Drusen）：黄斑区出现的黄色点状沉积物，是早期AMD的特征</li>
+          <li>• 黄斑色素紊乱：黄斑区色素分布不均匀</li>
+          <li>• 地图状萎缩：干性AMD晚期出现的黄斑区视网膜萎缩</li>
+          <li>• 脉络膜新生血管：湿性AMD的特征，异常血管从脉络膜长入黄斑区</li>
+          <li>• 黄斑出血：湿性AMD常见的表现，由新生血管破裂引起</li>
+          <li>• 黄斑水肿：黄斑区液体积聚，导致中心视力下降</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "glaucoma" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/glaucoma_fundus.JPG" alt="青光眼眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/glaucoma_fundus.JPG')">
+        <div class="mt-2 text-sm text-slate-500 text-center">青光眼眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 视杯扩大：视杯与视盘直径比值（杯盘比）增大，正常小于0.5，青光眼患者常大于0.6</li>
+          <li>• 盘沿变窄：视盘周围的神经纤维层变薄，尤其是颞下方</li>
+          <li>• 视盘出血：视盘表面出现线状或火焰状出血</li>
+          <li>• 视网膜神经纤维层变薄：通过OCT检查可发现</li>
+          <li>• 视盘凹陷加深：视杯深度增加，形成典型的青光眼视盘改变</li>
+          <li>• 血管屈膝：视网膜血管在视杯边缘处弯曲</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "htr" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/hypertension_fundus.jpg" alt="高血压视网膜病变眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/hypertension_fundus.jpg')">
+        <div class="mt-2 text-sm text-slate-500 text-center">高血压视网膜病变眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 动脉变细：视网膜动脉狭窄，动脉与静脉比值减小</li>
+          <li>• 动静脉交叉压迫：动脉压迫静脉，导致静脉变细或弯曲</li>
+          <li>• 视网膜出血：火焰状或点状出血</li>
+          <li>• 硬性渗出：视网膜上的黄色斑块</li>
+          <li>• 视盘水肿：视盘边界模糊，隆起</li>
+          <li>• 棉絮状斑：视网膜神经纤维层缺血性坏死</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "rvo" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/rvo_fundus.JPG" alt="视网膜静脉阻塞眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/rvo_fundus.JPG')">
+        <div class="mt-2 text-sm text-slate-500 text-center">视网膜静脉阻塞眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 静脉扩张迂曲：阻塞的静脉明显扩张、弯曲</li>
+          <li>• 视网膜出血：沿静脉分布的火焰状出血</li>
+          <li>• 视网膜水肿：视网膜增厚，尤其是黄斑区</li>
+          <li>• 棉絮状斑：视网膜神经纤维层缺血性坏死</li>
+          <li>• 硬性渗出：视网膜上的黄色斑块</li>
+          <li>• 视盘水肿：视盘边界模糊，隆起</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "cataract" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/cataract_fundus.jpg" alt="白内障眼部图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/cataract_fundus.jpg')">
+        <div class="mt-2 text-sm text-slate-500 text-center">白内障眼部图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-slate-900">眼部特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 晶状体混浊：晶状体透明度下降，出现白色或棕色混浊</li>
+          <li>• 视力下降：逐渐加重的视力模糊</li>
+          <li>• 对比敏感度下降：对明暗变化的感知能力降低</li>
+          <li>• 色觉改变：颜色看起来褪色或发黄</li>
+          <li>• 眩光：对强光敏感，夜间视力下降</li>
+          <li>• 单眼复视：一个物体看成两个</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "myopia" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/myopia_fundus.JPG" alt="近视眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/myopia_fundus.JPG')">
+        <div class="mt-2 text-sm text-slate-500 text-center">近视眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• 豹纹状眼底：视网膜色素上皮层萎缩，脉络膜血管暴露，形成豹纹状外观</li>
+          <li>• 视盘倾斜：视盘呈现椭圆形，边界清晰</li>
+          <li>• 后巩膜葡萄肿：眼球后极部巩膜扩张，形成局部隆起</li>
+          <li>• 视网膜变薄：视网膜各层厚度变薄，尤其是黄斑区</li>
+          <li>• 脉络膜新生血管：高度近视患者可能出现脉络膜新生血管</li>
+          <li>• 周边视网膜变性：周边视网膜出现格子样变性、囊样变性等</li>
+        </ul>
+      </div>
+    </div>
+    {% elif slug == "lasik" %}
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="md:w-1/2">
+        <img src="{{ MEDIA_URL }}disease_images/lasik_fundus.JPG" alt="LASIK斑眼底图像" class="rounded-xl w-full cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal('{{ MEDIA_URL }}disease_images/lasik_fundus.JPG')">
+        <div class="mt-2 text-sm text-slate-500 text-center">LASIK斑眼底图像</div>
+      </div>
+      <div class="md:w-1/2">
+        <h4 class="font-semibold text-lg text-slate-900 mb-3">眼底特征</h4>
+        <ul class="mt-4 space-y-3 text-base text-slate-700">
+          <li>• LASIK斑：角膜瓣边缘形成的瘢痕，表现为白色或灰白色线条</li>
+          <li>• 角膜神经损伤：角膜神经纤维被切断，可能导致干眼症状</li>
+          <li>• 角膜上皮下雾状混浊：术后可能出现的角膜混浊</li>
+          <li>• 屈光回退：术后一段时间后近视度数可能部分恢复</li>
+          <li>• 眩光和光晕：夜间视力可能受到影响，出现眩光和光晕</li>
+          <li>• 对比敏感度下降：对明暗对比的感知能力可能降低</li>
+        </ul>
+      </div>
+    </div>
+    {% else %}
+    <div class="text-center py-8 text-slate-500">
+      该疾病的眼底图像特征正在更新中...
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+    {% for title, body in item.content %}
+      <div class="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm">
+        <div class="text-base font-semibold text-slate-900">{{ title }}</div>
+        <div class="mt-2 text-base text-slate-600">{{ body }}</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="mt-6 rounded-2xl border border-sky-100 bg-sky-50 p-5 text-sm text-slate-700">
+    免责声明：本页面内容仅用于科普与演示，不构成医疗建议。若有不适或报告提示高风险，请及时就医。
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 图像查看浮窗功能
+    const imageModal = document.getElementById('imageModal');
+    const modalImage = document.getElementById('modalImage');
+    const closeModal = document.getElementById('closeModal');
+    const resetZoom = document.getElementById('resetZoom');
+
+    // 拖动相关变量
+    let isDragging = false;
+    let startX, startY;
+    let translateX = 0, translateY = 0;
+
+    // 打开浮窗
+    function openImageModal(imageSrc) {
+      modalImage.src = imageSrc;
+      modalImage.style.transform = 'scale(1) translate(0, 0)';
+      modalImage.dataset.zoom = '1';
+      translateX = 0;
+      translateY = 0;
+      imageModal.classList.remove('hidden');
+      imageModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭浮窗
+    function closeImageModal() {
+      imageModal.classList.add('hidden');
+      imageModal.classList.remove('flex');
+      document.body.style.overflow = 'auto';
+    }
+
+    // 重置图像大小和位置
+    function resetZoomImage() {
+      modalImage.style.transform = 'scale(1) translate(0, 0)';
+      modalImage.dataset.zoom = '1';
+      translateX = 0;
+      translateY = 0;
+    }
+
+    // 处理滚轮缩放
+    function handleWheel(e) {
+      e.preventDefault();
+      const currentZoom = parseFloat(modalImage.dataset.zoom);
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      const newZoom = Math.max(0.5, Math.min(3, currentZoom + delta));
+      modalImage.dataset.zoom = newZoom;
+      modalImage.style.transform = `scale(${newZoom}) translate(${translateX}px, ${translateY}px)`;
+    }
+
+    // 开始拖动
+    function startDrag(e) {
+      isDragging = true;
+      startX = e.clientX - translateX;
+      startY = e.clientY - translateY;
+      modalImage.style.cursor = 'grabbing';
+    }
+
+    // 拖动中
+    function drag(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      
+      // 计算新的位置
+      let newTranslateX = e.clientX - startX;
+      let newTranslateY = e.clientY - startY;
+      
+      // 获取浮窗和图片的尺寸
+      const modalRect = imageModal.getBoundingClientRect();
+      const imageRect = modalImage.getBoundingClientRect();
+      const currentZoom = parseFloat(modalImage.dataset.zoom);
+      
+      // 计算图片的实际尺寸
+      const imageWidth = imageRect.width / currentZoom;
+      const imageHeight = imageRect.height / currentZoom;
+      
+      // 计算图片在当前缩放比例下的显示尺寸
+      const displayWidth = imageWidth * currentZoom;
+      const displayHeight = imageHeight * currentZoom;
+      
+      // 计算最大可拖动范围
+      let maxTranslateX, minTranslateX, maxTranslateY, minTranslateY;
+      
+      if (displayWidth > modalRect.width) {
+        maxTranslateX = (displayWidth - modalRect.width) / 2;
+        minTranslateX = -maxTranslateX;
+      } else {
+        maxTranslateX = 0;
+        minTranslateX = 0;
+      }
+      
+      if (displayHeight > modalRect.height) {
+        maxTranslateY = (displayHeight - modalRect.height) / 2;
+        minTranslateY = -maxTranslateY;
+      } else {
+        maxTranslateY = 0;
+        minTranslateY = 0;
+      }
+      
+      // 限制拖动范围
+      translateX = Math.max(minTranslateX, Math.min(maxTranslateX, newTranslateX));
+      translateY = Math.max(minTranslateY, Math.min(maxTranslateY, newTranslateY));
+      
+      // 应用变换
+      modalImage.style.transform = `scale(${currentZoom}) translate(${translateX}px, ${translateY}px)`;
+    }
+
+    // 结束拖动
+    function endDrag() {
+      isDragging = false;
+      modalImage.style.cursor = 'move';
+    }
+
+    // 事件监听
+    closeModal.addEventListener('click', closeImageModal);
+    resetZoom.addEventListener('click', resetZoomImage);
+
+    // 滚轮缩放
+    modalImage.addEventListener('wheel', handleWheel);
+
+    // 鼠标拖动
+    modalImage.addEventListener('mousedown', startDrag);
+    document.addEventListener('mousemove', drag);
+    document.addEventListener('mouseup', endDrag);
+
+    // 点击浮窗外部关闭
+    imageModal.addEventListener('click', function(e) {
+      if (e.target === imageModal) {
+        closeImageModal();
+      }
+    });
+
+    // 按ESC键关闭
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && !imageModal.classList.contains('hidden')) {
+        closeImageModal();
+      }
+    });
+  </script>
+{% endblock %}
+

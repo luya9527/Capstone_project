@@ -1,0 +1,1283 @@
+{% extends "base.html" %}
+
+{% load core_extras %}
+
+{% block title %}审核上传 - 医生工作台{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-4 shadow-sm">
+    <div class="text-lg font-bold text-slate-900">审核上传</div>
+    <div class="mt-1 text-xs text-slate-600">患者：{% if upload.patient %}{{ upload.patient.username }}{% else %}无患者{% endif %} | 上传时间：{{ upload.created_at|date:"Y-m-d H:i" }} | 医生识别码：{{ request.user.profile.doctor_id }}</div>
+
+    <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div class="flex flex-col">
+        <div class="text-sm font-semibold text-slate-900">眼底图片</div>
+        <div class="mt-1 rounded-xl overflow-hidden border border-sky-100 flex-grow">
+          <img id="fundusImage" src="{{ upload.image.url }}" alt="fundus" class="w-full h-[400px] object-cover cursor-pointer hover:opacity-90 transition-opacity" />
+          <div class="bg-slate-100 p-1 text-xs text-center text-slate-500">点击图片放大查看（支持缩放、拖动）</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col">
+        {% if not analyzed %}
+          {% if not is_admin %}
+          <div class="text-sm font-semibold text-slate-900">检测类型选择</div>
+          <form id="analyze-form" method="post" action="{% url 'doctor_review_upload' upload.id %}" class="mt-2 space-y-3">
+            {% csrf_token %}
+            <div class="space-y-2">
+              <label class="flex items-center gap-2">
+                <input type="checkbox" name="models" value="ensemble" {% if 'ensemble' in selected_models %}checked{% endif %} class="rounded border-sky-300 text-slate-600 focus:ring-sky-500" />
+                <span class="text-sm text-slate-700">疾病初筛</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" name="models" value="amd_grading" {% if 'amd_grading' in selected_models %}checked{% endif %} class="rounded border-sky-300 text-slate-600 focus:ring-sky-500" />
+                <span class="text-sm text-slate-700">AMD分级检测</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" name="models" value="dr_grading" {% if 'dr_grading' in selected_models %}checked{% endif %} class="rounded border-sky-300 text-slate-600 focus:ring-sky-500" />
+                <span class="text-sm text-slate-700">DR分级检测</span>
+              </label>
+            </div>
+            <button type="submit" name="analyze" class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-5 py-2 text-sm font-semibold text-white hover:opacity-95">
+              开始分析
+            </button>
+          </form>
+
+          <!-- 进度条 -->
+          <div id="progress-container" class="mt-3 hidden">
+            <div class="text-sm font-semibold text-slate-900">检测进度</div>
+            <div class="mt-1 rounded-full h-2 bg-slate-200">
+              <div id="progress-bar" class="h-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-700" style="width: 0%"></div>
+            </div>
+            <div id="progress-text" class="mt-1 text-xs text-slate-600">0%</div>
+          </div>
+
+          <!-- 结果显示区域 -->
+          <div id="results-container"></div>
+          {% else %}
+          <div class="text-sm font-semibold text-slate-900">AI 检测结果</div>
+          <div class="mt-2 rounded-xl border border-sky-100 bg-sky-50 p-3">
+            <div class="text-xs text-slate-600 mb-2">AI 模型分析结果（仅供参考）：</div>
+            <div class="space-y-2">
+              <div class="border-b border-sky-100 pb-2 last:border-0 last:pb-0">
+                <div class="text-sm font-semibold text-slate-800 mb-1">未分析</div>
+                <div class="text-sm text-slate-600">管理员只能查看已分析的结果，无法进行检测操作。</div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        {% else %}
+          <!-- 已分析结果 -->
+          <div class="text-sm font-semibold text-slate-900">AI 检测结果</div>
+          <div class="mt-2 rounded-xl border border-sky-100 bg-sky-50 p-2 flex-grow">
+            <div class="text-xs text-slate-700 mb-1">AI 模型分析结果（仅供参考）：</div>
+            <div class="space-y-1">
+              <!-- 疾病初筛结果 -->
+              {% if ai_results.ensemble %}
+                <div class="border-b border-sky-100 pb-1">
+                  <div class="text-xs font-semibold text-slate-900 mb-1">疾病初筛 结果：</div>
+                  <canvas id="diseaseChartDoc" height="220" style="max-height:220px;width:100%;"></canvas>
+                  <!-- 隐藏数据供JS读取 - 使用json_script确保正确序列化 -->
+                  {{ ai_results.ensemble|json_script:"ai-disease-data" }}
+                </div>
+              {% endif %}
+              
+              <!-- AMD分级结果 -->
+              {% if ai_results.amd_grading %}
+                <div class="border-b border-sky-100 pb-1">
+                  <div class="text-xs font-semibold text-slate-900 mb-1">AMD分级检测 结果：</div>
+                  <div id="amd-grading-bars-doc" class="space-y-1"
+                    data-labels='{{ ai_results.amd_grading.labels|safe }}'
+                    data-probs='{{ ai_results.amd_grading.probs|safe }}'
+                    data-pred='{{ ai_results.amd_grading.label|escapejs }}'></div>
+                </div>
+              {% endif %}
+              
+              <!-- DR分级结果 -->
+              {% if ai_results.dr_grading %}
+                <div class="border-b border-sky-100 pb-1 last:border-0 last:pb-0">
+                  <div class="text-xs font-semibold text-slate-900 mb-1">DR分级检测 结果：</div>
+                  <div id="dr-grading-bars-doc" class="space-y-1"
+                    data-labels='{{ ai_results.dr_grading.labels|safe }}'
+                    data-probs='{{ ai_results.dr_grading.probs|safe }}'
+                    data-pred='{{ ai_results.dr_grading.label|escapejs }}'></div>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 医生诊断板块 -->
+    {% if analyzed %}
+      {% if not is_admin %}
+      <div class="mt-4 rounded-xl border border-sky-100 bg-slate-50 p-3">
+        <div class="text-sm font-semibold text-slate-900 mb-2">医生诊断</div>
+        <form id="diagnosis-form" class="space-y-3" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="task_id" value="{{ task_id|default:'' }}">
+          <input type="hidden" name="task_id" value="{{ task_id }}">
+          
+          <!-- 患者信息 -->
+          <div class="bg-white rounded-lg p-2 border border-slate-200">
+            <div class="text-sm font-medium text-slate-700 mb-1">患者信息 {% if not upload.patient %}<span class="text-red-500">*</span>{% endif %}</div>
+            {% if upload.patient %}
+              <div class="text-xs text-slate-600 mb-1">当前已绑定患者: <span class="font-semibold">{{ upload.patient.username }}</span></div>
+              <input type="hidden" name="patient_id" value="{{ upload.patient.id }}">
+              <input type="hidden" name="patient_name" value="{{ upload.patient.username }}">
+            {% else %}
+              <!-- 搜索已有患者 -->
+              <div class="space-y-2">
+                <div class="flex gap-2">
+                  <input type="text" id="patient-search-input" placeholder="输入患者账号或手机号搜索" 
+                    class="flex-1 rounded-xl border border-sky-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" {% if upload.is_reported %}disabled{% endif %}>
+                  <button type="button" id="patient-search-btn" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700" {% if upload.is_reported %}disabled{% endif %}>搜索</button>
+                </div>
+                <div id="patient-search-results" class="hidden space-y-1 max-h-40 overflow-y-auto rounded-xl border border-sky-100 bg-white p-2"></div>
+                <div id="selected-patient-info" class="hidden text-sm text-slate-700 bg-sky-50 rounded-xl p-3 border border-sky-200">
+                  <span class="font-semibold text-sky-700">已选择患者：</span><span id="selected-patient-name"></span>
+                  <button type="button" id="clear-patient-btn" class="ml-2 text-xs text-rose-600 hover:underline">重新选择</button>
+                </div>
+                <input type="hidden" name="patient_id" id="patient-id-input" value="">
+                <div id="patient-error" class="text-xs text-red-600 hidden">请先搜索并选择患者后才能发送报告</div>
+              </div>
+            {% endif %}
+          </div>
+          
+          <!-- 疾病初筛复选框 -->
+          <div class="bg-white rounded-lg p-2 border border-slate-200">
+            <div class="text-sm font-medium text-slate-700 mb-1">疾病初筛</div>
+            <div class="grid grid-cols-5 gap-1">
+              <!-- 固定顺序：健康样本，DR，AMD，然后其他疾病，最后是其他疾病 -->
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="健康样本" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '健康样本' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>健康样本</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="糖尿病视网膜病变(DR)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '糖尿病视网膜病变(DR)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>糖尿病视网膜病变(DR)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="年龄相关性黄斑变性(AMD)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '年龄相关性黄斑变性(AMD)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>年龄相关性黄斑变性(AMD)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="青光眼" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '青光眼' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>青光眼</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="近视" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '近视' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>近视</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="视网膜静脉阻塞(RVO)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '视网膜静脉阻塞(RVO)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>视网膜静脉阻塞(RVO)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="LASIK斑" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and 'LASIK斑' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>LASIK斑</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="高血压视网膜病变" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '高血压视网膜病变' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>高血压视网膜病变</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="diagnosis_ensemble" value="其他疾病" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-checkbox" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '其他疾病' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>其他疾病</span>
+              </label>
+            </div>
+          </div>
+          
+          <!-- AMD分级单选框 -->
+          {% if ai_results.amd_grading %}
+          <div class="bg-white rounded-lg p-2 border border-slate-200">
+            <div class="text-sm font-medium text-slate-700 mb-1">AMD分级</div>
+            <div class="grid grid-cols-5 gap-1">
+              <!-- 固定顺序：正常、早期/中期、晚期 -->
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_amd" value="正常(0级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '正常(0级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>正常(0级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_amd" value="早期/中期变性(1级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '早期/中期变性(1级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>早期/中期变性(1级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_amd" value="晚期湿性变性(2级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '晚期湿性变性(2级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>晚期湿性变性(2级)</span>
+              </label>
+            </div>
+          </div>
+          {% endif %}
+          
+          <!-- DR分级单选框 -->
+          {% if ai_results.dr_grading %}
+          <div class="bg-white rounded-lg p-2 border border-slate-200">
+            <div class="text-sm font-medium text-slate-700 mb-1">DR分级</div>
+            <div class="grid grid-cols-5 gap-1">
+              <!-- 固定顺序：正常、轻度、中度、重度、增殖期 -->
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_dr" value="正常(0级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '正常(0级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>正常(0级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_dr" value="轻度非增殖期(1级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '轻度非增殖期(1级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>轻度非增殖期(1级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_dr" value="中度非增殖期(2级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '中度非增殖期(2级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>中度非增殖期(2级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_dr" value="重度非增殖期(3级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '重度非增殖期(3级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>重度非增殖期(3级)</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <input type="radio" name="diagnosis_dr" value="增殖期(4级)" class="rounded border-sky-300 text-slate-600 focus:ring-sky-500 diagnosis-radio" {% if upload.is_reported %}disabled{% endif %} {% if upload.ai_result and upload.ai_result.doctor_diagnosis and '增殖期(4级)' in upload.ai_result.doctor_diagnosis %}checked{% endif %}>
+                <span>增殖期(4级)</span>
+              </label>
+            </div>
+          </div>
+          {% endif %}
+          
+          <div id="diagnosis-error" class="text-xs text-red-600 hidden">请至少勾选一项诊断结果</div>
+          
+          <!-- 医生评价 -->
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700">医生评价（可选）</label>
+            <textarea id="doctor-comment" name="doctor_comment" rows="2" class="w-full rounded-xl border border-sky-100 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent" placeholder="请输入您的专业评价（如不填写，将自动生成评价）..." {% if upload.is_reported %}disabled{% endif %}>{{ upload.doctor_comment|default:'' }}</textarea>
+          </div>
+          
+          {% if upload.patient %}
+          <div>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="send_to_patient" checked class="rounded border-sky-300 text-slate-600 focus:ring-sky-500" {% if upload.is_reported %}disabled{% endif %}>
+              <span class="text-xs text-slate-700">将报告发送给患者</span>
+            </label>
+          </div>
+          {% endif %}
+          
+          <div class="grid grid-cols-2 gap-2">
+            <button type="submit" id="send-report-btn" class="rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-1 text-xs font-semibold text-white hover:opacity-95" {% if upload.is_reported %}disabled{% endif %}>
+              发送报告
+            </button>
+            <button type="button" onclick="exportPDFReport()" class="rounded-xl border border-sky-200 bg-white px-4 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50">
+              生成报告
+            </button>
+          </div>
+        </form>
+      </div>
+      
+      <!-- 操作区域 -->
+      <div class="mt-4 border-t border-sky-100 pt-4">
+        <div class="text-sm font-semibold text-slate-900 mb-2">其他操作</div>
+        <div class="grid grid-cols-2 gap-2">
+          <!-- 重新检测按钮 -->
+          <form method="post" action="{% url 'doctor_review_upload' upload.id %}">
+            {% csrf_token %}
+            <button type="submit" name="reanalyze" class="w-full rounded-xl border border-sky-200 bg-white px-4 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50" onclick="return confirm('确定要重新检测吗？这将把报告标记为未处理状态。');">
+              重新检测
+            </button>
+          </form>
+          <!-- 继续检测按钮 -->
+          <a href="/doctor/detect/" class="block w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-1 text-center text-xs font-semibold text-white hover:opacity-95">
+            继续检测
+          </a>
+        </div>
+      </div>
+
+
+      {% else %}
+      <div class="mt-6 border-t border-sky-100 pt-6">
+        <div class="text-sm text-slate-600">管理员只能查看检测结果，无法生成报告。</div>
+      </div>
+      {% endif %}
+    {% else %}
+      {% if not is_admin %}
+      <div id="doctor-comment-section" class="mt-6 hidden">
+        <div class="text-sm text-slate-600">请先进行AI分析，然后生成报告。</div>
+      </div>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- 图片查看浮窗 -->
+  <div id="imageModal" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center">
+    <div class="relative max-w-4xl max-h-[90vh]">
+      <button id="closeModal" class="absolute top-4 right-4 text-white bg-black/50 rounded-full p-2 hover:bg-black/70">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <div class="relative">
+        <img id="modalImage" src="" alt="高清眼底图像" class="max-w-full max-h-[90vh] object-contain cursor-move" data-zoom="1" style="transform-origin: center;">
+        <div class="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
+          <button id="resetZoom" class="bg-white/20 text-white px-4 py-2 rounded-full hover:bg-white/30">
+            重置
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // 图像查看浮窗功能
+    let imageModal, modalImage, closeModal, resetZoom;
+    let isDragging = false;
+    let startX, startY;
+    let translateX = 0, translateY = 0;
+
+    // 打开浮窗
+    function openImageModal(imageSrc) {
+      console.log('打开图像浮窗，图片地址:', imageSrc);
+      // 确保元素已初始化
+      if (!imageModal) {
+        initImageModalElements();
+      }
+      modalImage.src = imageSrc;
+      modalImage.style.transform = 'scale(1) translate(0, 0)';
+      modalImage.dataset.zoom = '1';
+      translateX = 0;
+      translateY = 0;
+      imageModal.classList.remove('hidden');
+      imageModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      console.log('浮窗已打开');
+    }
+
+    // 关闭浮窗
+    function closeImageModal() {
+      console.log('关闭图像浮窗');
+      if (imageModal) {
+        imageModal.classList.add('hidden');
+        imageModal.classList.remove('flex');
+        document.body.style.overflow = 'auto';
+      }
+    }
+
+    // 重置图像大小和位置
+    function resetZoomImage() {
+      console.log('重置图像大小和位置');
+      if (modalImage) {
+        modalImage.style.transform = 'scale(1) translate(0, 0)';
+        modalImage.dataset.zoom = '1';
+        translateX = 0;
+        translateY = 0;
+      }
+    }
+
+    // 处理滚轮缩放
+    function handleWheel(e) {
+      e.preventDefault();
+      console.log('滚轮缩放事件');
+      if (modalImage) {
+        const currentZoom = parseFloat(modalImage.dataset.zoom);
+        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+        const newZoom = Math.max(0.5, Math.min(3, currentZoom + delta));
+        modalImage.dataset.zoom = newZoom;
+        modalImage.style.transform = `scale(${newZoom}) translate(${translateX}px, ${translateY}px)`;
+        console.log('缩放后:', newZoom);
+      }
+    }
+
+    // 开始拖动
+    function startDrag(e) {
+      console.log('开始拖动');
+      isDragging = true;
+      startX = e.clientX - translateX;
+      startY = e.clientY - translateY;
+      if (modalImage) {
+        modalImage.style.cursor = 'grabbing';
+      }
+    }
+
+    // 拖动中
+    function drag(e) {
+      if (!isDragging || !modalImage || !imageModal) return;
+      e.preventDefault();
+      
+      let newTranslateX = e.clientX - startX;
+      let newTranslateY = e.clientY - startY;
+      
+      const modalRect = imageModal.getBoundingClientRect();
+      const imageRect = modalImage.getBoundingClientRect();
+      const currentZoom = parseFloat(modalImage.dataset.zoom);
+      
+      const imageWidth = imageRect.width / currentZoom;
+      const imageHeight = imageRect.height / currentZoom;
+      
+      const displayWidth = imageWidth * currentZoom;
+      const displayHeight = imageHeight * currentZoom;
+      
+      let maxTranslateX, minTranslateX, maxTranslateY, minTranslateY;
+      
+      if (displayWidth > modalRect.width) {
+        maxTranslateX = (displayWidth - modalRect.width) / 2;
+        minTranslateX = -maxTranslateX;
+      } else {
+        maxTranslateX = 0;
+        minTranslateX = 0;
+      }
+      
+      if (displayHeight > modalRect.height) {
+        maxTranslateY = (displayHeight - modalRect.height) / 2;
+        minTranslateY = -maxTranslateY;
+      } else {
+        maxTranslateY = 0;
+        minTranslateY = 0;
+      }
+      
+      translateX = Math.max(minTranslateX, Math.min(maxTranslateX, newTranslateX));
+      translateY = Math.max(minTranslateY, Math.min(maxTranslateY, newTranslateY));
+      
+      modalImage.style.transform = `scale(${currentZoom}) translate(${translateX}px, ${translateY}px)`;
+    }
+
+    // 结束拖动
+    function endDrag() {
+      console.log('结束拖动');
+      isDragging = false;
+      if (modalImage) {
+        modalImage.style.cursor = 'move';
+      }
+    }
+
+    // 初始化图像浮窗元素
+    function initImageModalElements() {
+      console.log('初始化图像浮窗元素');
+      imageModal = document.getElementById('imageModal');
+      modalImage = document.getElementById('modalImage');
+      closeModal = document.getElementById('closeModal');
+      resetZoom = document.getElementById('resetZoom');
+      
+      console.log('图像浮窗元素:', imageModal);
+      console.log('浮窗图片元素:', modalImage);
+      console.log('关闭按钮:', closeModal);
+      console.log('重置按钮:', resetZoom);
+      
+      if (imageModal && modalImage && closeModal && resetZoom) {
+        // 绑定事件监听
+        closeModal.addEventListener('click', closeImageModal);
+        resetZoom.addEventListener('click', resetZoomImage);
+        modalImage.addEventListener('wheel', handleWheel);
+        modalImage.addEventListener('mousedown', startDrag);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', endDrag);
+        imageModal.addEventListener('click', function(e) {
+          if (e.target === imageModal) {
+            closeImageModal();
+          }
+        });
+        document.addEventListener('keydown', function(e) {
+          if (e.key === 'Escape' && imageModal && !imageModal.classList.contains('hidden')) {
+            closeImageModal();
+          }
+        });
+        
+        console.log('图像浮窗元素初始化完成');
+      } else {
+        console.log('图像浮窗元素缺失');
+      }
+    }
+
+    // 初始化图像点击事件
+    function initImageClickEvent() {
+      console.log('初始化图像点击事件');
+      const fundusImage = document.getElementById('fundusImage');
+      if (fundusImage) {
+        console.log('找到fundusImage元素');
+        // 移除旧的事件监听器（如果有）
+        fundusImage.removeEventListener('click', openImageModalHandler);
+        // 添加新的事件监听器
+        fundusImage.addEventListener('click', openImageModalHandler);
+        console.log('图片点击事件绑定成功');
+      } else {
+        console.log('未找到id为fundusImage的图片元素');
+        // 尝试使用其他选择器
+        const altFundusImage = document.querySelector('img[alt="fundus"]');
+        if (altFundusImage) {
+          console.log('使用alt选择器找到图片元素');
+          altFundusImage.addEventListener('click', openImageModalHandler);
+          console.log('图片点击事件绑定成功');
+        }
+      }
+    }
+
+    // 图片点击处理函数
+    function openImageModalHandler() {
+      console.log('图片点击事件触发');
+      openImageModal(this.src);
+    }
+
+    // 异步分析表单处理
+    function initAnalyzeForm() {
+      const analyzeForm = document.getElementById('analyze-form');
+      console.log('分析表单:', analyzeForm);
+      
+      if (analyzeForm) {
+        analyzeForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          console.log('分析表单提交');
+          
+          const formData = new FormData(this);
+          const checkboxes = this.querySelectorAll('input[name="models"]:checked');
+          console.log('选中的模型:', checkboxes.length);
+          
+          if (checkboxes.length === 0) {
+            showAlert('请至少选择一个模型');
+            return;
+          }
+          
+          if (!formData.has('analyze')) {
+            formData.append('analyze', '1');
+          }
+          
+          const progressContainer = document.getElementById('progress-container');
+          const progressBar = document.getElementById('progress-bar');
+          const progressText = document.getElementById('progress-text');
+          console.log('进度容器:', progressContainer);
+          
+          progressContainer.classList.remove('hidden');
+          progressBar.style.width = '0%';
+          progressText.textContent = '0%';
+          
+          fetch(this.action, {
+            method: 'POST',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+            },
+            body: formData
+          })
+          .then(response => {
+            console.log('响应状态:', response.status);
+            if (!response.ok) {
+              return response.json().then(errorData => {
+                throw new Error(errorData.error || '请求失败');
+              }).catch(() => {
+                throw new Error('请求失败，无法解析错误信息');
+              });
+            }
+            return response.json();
+          })
+          .then(data => {
+            console.log('响应数据:', data);
+            if (data.task_id) {
+              // 显示进度条
+              progressContainer.classList.remove('hidden');
+              
+              // 立即设置初始进度
+              progressBar.style.width = '0%';
+              progressText.textContent = '0%';
+              
+              // 轮询进度，检查任务是否完成
+              let pollCount = 0;
+              const maxPolls = 180; // 最多轮询180次（约90秒）
+              let lastProgress = 0;
+              let noProgressCount = 0;
+              
+              const pollInterval = setInterval(() => {
+                fetch(`/doctor/progress/?task_id=${data.task_id}`)
+                  .then(response => {
+                    if (!response.ok) {
+                      throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                  })
+                  .then(progressData => {
+                    console.log('进度数据:', progressData);
+                    
+                    // 检查是否有错误
+                    if (progressData.error) {
+                      clearInterval(pollInterval);
+                      progressContainer.classList.add('hidden');
+                      showAlert(`检测失败: ${progressData.error}`);
+                      return;
+                    }
+                    
+                    // 检查任务是否完成
+                    if (typeof progressData.progress === 'object') {
+                      if (progressData.progress.status === 'completed') {
+                        clearInterval(pollInterval);
+                        progressBar.style.width = '100%';
+                        progressText.textContent = '100%';
+                        // 再等待一小段时间让用户看到完成状态
+                        setTimeout(() => {
+                          location.reload();
+                        }, 500);
+                      } else if (progressData.progress.status === 'error') {
+                        clearInterval(pollInterval);
+                        progressContainer.classList.add('hidden');
+                        showAlert(`检测失败: ${progressData.progress.error || '未知错误'}`);
+                      }
+                    } else if (typeof progressData.progress === 'number') {
+                      // 更新实际进度
+                      const progress = progressData.progress;
+                      progressBar.style.width = `${progress}%`;
+                      progressText.textContent = `${progress}%`;
+                      
+                      // 检查是否有进度更新
+                      if (progress > lastProgress) {
+                        lastProgress = progress;
+                        noProgressCount = 0;
+                      } else {
+                        noProgressCount++;
+                        // 如果连续10次没有进度更新，显示警告
+                        if (noProgressCount >= 10) {
+                          showAlert('检测过程可能较慢，请耐心等待...', 'warning');
+                          noProgressCount = 0;
+                        }
+                      }
+                    }
+                  })
+                  .catch(error => {
+                    console.error('获取进度失败:', error);
+                    // 显示错误信息，但继续轮询
+                    showAlert(`获取进度失败: ${error.message}，请耐心等待...`, 'warning');
+                  });
+                
+                pollCount++;
+                if (pollCount >= maxPolls) {
+                  clearInterval(pollInterval);
+                  progressBar.style.width = '100%';
+                  progressText.textContent = '100%';
+                  // 超时后刷新页面
+                  setTimeout(() => {
+                    location.reload();
+                  }, 500);
+                }
+              }, 500); // 每0.5秒轮询一次
+            } else {
+              throw new Error('服务器没有返回任务ID');
+            }
+          })
+          .catch(error => {
+            progressContainer.classList.add('hidden');
+            showAlert(error.message || '分析请求失败，请重试');
+          });
+        });
+      }
+    }
+
+    // 初始化患者搜索功能
+    function initPatientSearch() {
+      const searchInput = document.getElementById('patient-search-input');
+      const searchBtn = document.getElementById('patient-search-btn');
+      const resultsDiv = document.getElementById('patient-search-results');
+      const selectedInfo = document.getElementById('selected-patient-info');
+      const patientIdInput = document.getElementById('patient-id-input');
+      
+      if (!searchInput || !searchBtn) return;
+      
+      function doSearch() {
+        const q = searchInput.value.trim();
+        if (!q) return;
+        
+        fetch('/doctor/search/?q=' + encodeURIComponent(q), {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.json())
+        .then(data => {
+          resultsDiv.innerHTML = '';
+          const patients = data.patients || [];
+          if (patients.length === 0) {
+            resultsDiv.innerHTML = '<div class="text-xs text-slate-500 py-2 text-center">未找到匹配患者，请检查输入后重试</div>';
+            resultsDiv.classList.remove('hidden');
+            return;
+          }
+          
+          patients.forEach(p => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between rounded-lg border border-sky-100 px-3 py-2 hover:bg-sky-50 cursor-pointer transition-colors';
+            row.innerHTML = '<span class="text-sm text-slate-800">' + (p.username || '') + (p.phone ? ' (' + p.phone + ')' : '') + '</span><span class="text-xs text-sky-600 font-medium">点击选择</span>';
+            row.addEventListener('click', function() {
+              patientIdInput.value = p.id;
+              document.getElementById('selected-patient-name').textContent = (p.username || '') + (p.phone ? ' (' + p.phone + ')' : '');
+              selectedInfo.classList.remove('hidden');
+              resultsDiv.classList.add('hidden');
+              searchInput.value = '';
+            });
+            resultsDiv.appendChild(row);
+          });
+          resultsDiv.classList.remove('hidden');
+        })
+        .catch(() => {
+          resultsDiv.innerHTML = '<div class="text-xs text-red-500 py-2 text-center">搜索失败，请稍后重试</div>';
+          resultsDiv.classList.remove('hidden');
+        });
+      }
+      
+      searchBtn.addEventListener('click', doSearch);
+      searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          doSearch();
+        }
+      });
+      
+      // 重新选择按钮
+      const clearBtn = document.getElementById('clear-patient-btn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function() {
+          patientIdInput.value = '';
+          selectedInfo.classList.add('hidden');
+          searchInput.focus();
+        });
+      }
+    }
+
+    // 初始化医生诊断表单验证
+    function initDiagnosisForm() {
+      const diagnosisForm = document.getElementById('diagnosis-form');
+      if (diagnosisForm) {
+        // 初始化疾病初筛复选框的互斥逻辑
+        const ensembleCheckboxes = diagnosisForm.querySelectorAll('input[name="diagnosis_ensemble"]');
+        ensembleCheckboxes.forEach(checkbox => {
+          checkbox.addEventListener('change', function() {
+            const isHealthy = this.value === '健康样本';
+            
+            if (isHealthy && this.checked) {
+              // 如果选择了健康样本，取消其他所有疾病选项
+              ensembleCheckboxes.forEach(otherCheckbox => {
+                if (otherCheckbox !== this && otherCheckbox.value !== '健康样本') {
+                  otherCheckbox.checked = false;
+                }
+              });
+            } else if (!isHealthy && this.checked) {
+              // 如果选择了其他疾病，取消健康样本选项
+              ensembleCheckboxes.forEach(otherCheckbox => {
+                if (otherCheckbox.value === '健康样本') {
+                  otherCheckbox.checked = false;
+                }
+              });
+            }
+          });
+        });
+        
+        diagnosisForm.addEventListener('submit', function(e) {
+          // 验证是否选择了患者
+          const patientId = this.querySelector('[name="patient_id"]')?.value;
+          
+          if (!patientId) {
+            e.preventDefault();
+            showAlert('请先搜索并选择患者后才能生成报告');
+            return false;
+          }
+          
+          // 验证是否勾选了诊断（包括复选框和单选框）
+          const checkboxes = this.querySelectorAll('.diagnosis-checkbox:checked');
+          const amdRadio = this.querySelector('input[type="radio"][name="diagnosis_amd"]:checked');
+          const drRadio = this.querySelector('input[type="radio"][name="diagnosis_dr"]:checked');
+          
+          if (checkboxes.length === 0 && !amdRadio && !drRadio) {
+            e.preventDefault();
+            showAlert('请至少勾选一项诊断结果');
+            return false;
+          }
+          
+          // 如果医生评价为空，自动生成评价
+          const commentField = document.getElementById('doctor-comment');
+          if (!commentField.value.trim()) {
+            const selectedDiagnoses = [];
+            checkboxes.forEach(cb => selectedDiagnoses.push(cb.value));
+            if (amdRadio) selectedDiagnoses.push(amdRadio.value);
+            if (drRadio) selectedDiagnoses.push(drRadio.value);
+            const selectedDiagnosesText = selectedDiagnoses.join('、');
+            commentField.value = `经AI辅助诊断及医生审核，初步诊断为：${selectedDiagnosesText}。建议患者定期复查，如有不适请及时就医。`;
+            console.log('自动生成医生评价:', commentField.value);
+          }
+        });
+      }
+    }
+
+    // 颜色工具函数
+    function getRiskColor(prob) {
+      if (prob < 0.1) return '#94a3b8';
+      if (prob < 0.3) return '#facc15';
+      if (prob < 0.5) return '#fb923c';
+      return '#ef4444';
+    }
+    function getGradeColor(label) {
+      const text = (label || '').toLowerCase();
+      if (text.includes('无') || text.includes('0级') || text.includes('正常')) return '#22c55e';
+      if (text.includes('轻度') || text.includes('1级')) return '#eab308';
+      if (text.includes('中度') || text.includes('2级')) return '#f97316';
+      if (text.includes('重度') || text.includes('晚期') || text.includes('3级') || text.includes('4级') || text.includes('增殖')) return '#dc2626';
+      return '#94a3b8';
+    }
+
+    // 渲染分级进度条
+    function renderGradingBars(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const labels = JSON.parse(container.dataset.labels || '[]');
+      const probs = JSON.parse(container.dataset.probs || '[]');
+      const predLabel = container.dataset.pred || '';
+      const items = labels.map((label, i) => ({ label, prob: probs[i] || 0 }));
+      items.sort((a, b) => b.prob - a.prob);
+      container.innerHTML = items.map(item => {
+        const pct = (item.prob * 100).toFixed(2);
+        const color = getGradeColor(item.label);
+        const isPred = item.label === predLabel;
+        return `<div class="flex items-center gap-2">
+          <span class="text-xs text-slate-700 w-36 truncate ${isPred ? 'font-bold' : ''}">${item.label}</span>
+          <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full" style="width:${pct}%;background-color:${color}"></div>
+          </div>
+          <span class="text-xs font-semibold w-12 text-right" style="color:${color}">${pct}%</span>
+        </div>`;
+      }).join('');
+    }
+
+    // 初始化疾病初筛Chart.js
+    function initDiseaseChart() {
+      const canvas = document.getElementById('diseaseChartDoc');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const aiDataEl = document.getElementById('ai-disease-data');
+      if (!aiDataEl) return;
+      try {
+        const data = JSON.parse(aiDataEl.textContent);
+        // 从完整的ensemble结果中提取labels和probs
+        let labels = data.labels || [];
+        let probs = data.probs || [];
+        // 视图预序列化后可能是 JSON 字符串，需要二次解析
+        if (typeof labels === 'string') labels = JSON.parse(labels);
+        if (typeof probs === 'string') probs = JSON.parse(probs);
+        
+        console.log('疾病初筛数据:', { labels: labels.length, probs: probs.length });
+        console.log('labels:', labels);
+        console.log('probs:', probs);
+        
+        const colors = probs.map(v => getRiskColor(parseFloat(v) || 0));
+        new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: '概率',
+              data: probs,
+              backgroundColor: colors,
+              borderRadius: 4,
+              barThickness: 16,
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: false,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { min: 0, max: 1, ticks: { callback: v => (v * 100) + '%' }, grid: { color: '#e2e8f0' } },
+              y: { grid: { display: false } }
+            }
+          }
+        });
+      } catch (e) { console.log('Chart初始化失败:', e); }
+    }
+
+    // 在DOM加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOM加载完成，初始化所有功能');
+      // 初始化图像浮窗元素
+      initImageModalElements();
+      // 初始化图像点击事件
+      initImageClickEvent();
+      // 初始化分析表单
+      initAnalyzeForm();
+      // 初始化患者搜索
+      initPatientSearch();
+      // 初始化诊断表单
+      initDiagnosisForm();
+      // 初始化图表
+      initDiseaseChart();
+      renderGradingBars('amd-grading-bars-doc');
+      renderGradingBars('dr-grading-bars-doc');
+      
+      // 确保图片点击事件绑定（双重保险）
+      setTimeout(function() {
+        console.log('延迟绑定图片点击事件');
+        initImageClickEvent();
+      }, 500);
+    });
+
+    // 弹窗提示函数
+    function showAlert(message, type = 'error') {
+      // 创建弹窗元素
+      const alertDiv = document.createElement('div');
+      let className, icon, bgColor, textColor, borderColor, ringColor;
+      
+      switch(type) {
+        case 'success':
+          className = 'bg-green-50 text-green-700 border border-green-200';
+          icon = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>';
+          bgColor = 'green';
+          textColor = 'green';
+          borderColor = 'green';
+          ringColor = 'green';
+          break;
+        case 'warning':
+          className = 'bg-amber-50 text-amber-700 border border-amber-200';
+          icon = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-1.5-2.5-1.5H4.268c-.768 0-1.732.667-1.732 1.5l-1.732 14c0 .833.992 1.667 1.732 2.5z" /></svg>';
+          bgColor = 'amber';
+          textColor = 'amber';
+          borderColor = 'amber';
+          ringColor = 'amber';
+          break;
+        default: // error
+          className = 'bg-red-50 text-red-700 border border-red-200';
+          icon = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-1.5-2.5-1.5H4.268c-.768 0-1.732.667-1.732 1.5l-1.732 14c0 .833.992 1.667 1.732 2.5z" /></svg>';
+          bgColor = 'red';
+          textColor = 'red';
+          borderColor = 'red';
+          ringColor = 'red';
+      }
+      
+      alertDiv.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${className}`;
+      alertDiv.innerHTML = `
+        <div class="flex items-center">
+          <div class="flex-shrink-0">
+            ${icon}
+          </div>
+          <div class="ml-3">
+            <p class="text-sm font-medium">${message}</p>
+          </div>
+          <button type="button" class="ml-auto -mx-1.5 -my-1.5 bg-${bgColor}-50 text-${textColor}-500 rounded-lg focus:ring-2 focus:ring-${ringColor}-400 p-1.5 hover:bg-${bgColor}-100 inline-flex h-8 w-8" onclick="this.parentElement.parentElement.remove()">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      `;
+      
+      // 添加到页面
+      document.body.appendChild(alertDiv);
+      
+      // 3秒后自动消失
+      setTimeout(() => {
+        alertDiv.remove();
+      }, 3000);
+    }
+
+    // 页面加载时检查是否有系统上传的图片
+    document.addEventListener('DOMContentLoaded', function() {
+      // 检查是否有系统用户上传的图片
+      const patientInfo = document.querySelector('.text-sm.text-slate-600');
+      const sendReportBtn = document.getElementById('send-report-btn');
+      
+      // 只有当存在发送报告按钮、没有患者信息，且用户不是通过刷新页面进入时才显示提示
+      // 使用sessionStorage来跟踪是否已经显示过提示
+      const alertShown = sessionStorage.getItem('noPatientAlertShown');
+      if (sendReportBtn && patientInfo && patientInfo.textContent.includes('无患者') && !alertShown) {
+        // 显示弹窗提示
+        showAlert('只有系统用户上传的图片才能发送报告', 'error');
+        // 标记提示已经显示
+        sessionStorage.setItem('noPatientAlertShown', 'true');
+      }
+    });
+
+
+
+    // 报告导出功能 - 跳转到新的报告页面
+    function exportPDFReport() {
+      try {
+      console.log('开始生成报告');
+      
+      // 验证是否选择了患者
+      const patientId = document.querySelector('[name="patient_id"]')?.value;
+      console.log('患者信息:', { patientId });
+      
+      if (!patientId) {
+        showAlert('请先搜索并选择患者后才能生成报告');
+        return;
+      }
+      
+      const checkboxes = document.querySelectorAll('.diagnosis-checkbox:checked');
+      console.log('选中的诊断结果数量:', checkboxes.length);
+      if (checkboxes.length === 0) {
+        showAlert('请至少勾选一项诊断结果后才能生成报告');
+        return;
+      }
+      
+      // 获取诊断信息
+      const selectedDiagnoses = [];
+      
+      // 处理复选框（疾病初筛）
+      const diseaseCheckboxes = document.querySelectorAll('input[type="checkbox"].diagnosis-checkbox:checked');
+      diseaseCheckboxes.forEach(cb => {
+        const category = '疾病初筛';
+        selectedDiagnoses.push(`${category}: ${cb.value}`);
+      });
+      
+      // 处理单选框（AMD分级）
+      const amdRadio = document.querySelector('input[type="radio"][name="diagnosis_amd"]:checked');
+      if (amdRadio) {
+        selectedDiagnoses.push(`AMD分级: ${amdRadio.value}`);
+      }
+      
+      // 处理单选框（DR分级）
+      const drRadio = document.querySelector('input[type="radio"][name="diagnosis_dr"]:checked');
+      if (drRadio) {
+        selectedDiagnoses.push(`DR分级: ${drRadio.value}`);
+      }
+      console.log('诊断信息:', selectedDiagnoses);
+      
+      // 获取医生评价
+      const commentField = document.getElementById('doctor-comment');
+      let doctorComment = commentField.value.trim();
+      if (!doctorComment) {
+        const selectedDiagnosesText = [];
+        diseaseCheckboxes.forEach(cb => selectedDiagnosesText.push(cb.value));
+        const amdRadio = document.querySelector('input[type="radio"][name="diagnosis_amd"]:checked');
+        if (amdRadio) selectedDiagnosesText.push(amdRadio.value);
+        const drRadio = document.querySelector('input[type="radio"][name="diagnosis_dr"]:checked');
+        if (drRadio) selectedDiagnosesText.push(drRadio.value);
+        const diagnosesText = selectedDiagnosesText.join('、');
+        doctorComment = `经AI辅助诊断及医生审核，初步诊断为：${diagnosesText}。建议患者定期复查，如有不适请及时就医。`;
+        console.log('自动生成医生评价:', doctorComment);
+      } else {
+        console.log('手动填写的医生评价:', doctorComment);
+      }
+      
+      // 获取AI检测结果数据
+      const diseases = [];
+      const probs = [];
+      
+      // 尝试从隐藏数据获取初筛结果
+      const aiDataEl = document.getElementById('ai-disease-data');
+      if (aiDataEl) {
+        try {
+          const aiData = JSON.parse(aiDataEl.textContent);
+          let aiLabels = aiData.labels || [];
+          let aiProbs = aiData.probs || [];
+          // 视图预序列化后可能是 JSON 字符串，需要二次解析
+          if (typeof aiLabels === 'string') aiLabels = JSON.parse(aiLabels);
+          if (typeof aiProbs === 'string') aiProbs = JSON.parse(aiProbs);
+          if (Array.isArray(aiLabels) && Array.isArray(aiProbs)) {
+            aiLabels.forEach((label, i) => {
+              diseases.push(label);
+              probs.push(parseFloat(aiProbs[i]) || 0);
+            });
+          }
+        } catch (e) {
+          console.log('解析AI数据失败:', e);
+        }
+      }
+      
+      // 确保有完整的九类疾病数据
+      if (diseases.length < 9) {
+        console.log('疾病数据不足9类，确保包含所有9类疾病');
+        // 确保包含所有9类疾病
+        const allDiseaseNames = ['健康样本', '年龄相关性黄斑变性(AMD)', '青光眼', '糖尿病视网膜病变(DR)', '高血压视网膜病变', '其他疾病', '近视', 'LASIK斑', '视网膜静脉阻塞(RVO)'];
+        const diseaseMap = {};
+        
+        // 首先添加现有数据
+        for (let i = 0; i < diseases.length; i++) {
+          diseaseMap[diseases[i]] = probs[i];
+        }
+        
+        // 然后添加缺失的疾病，概率设为0
+        for (const disease of allDiseaseNames) {
+          if (!(disease in diseaseMap)) {
+            diseaseMap[disease] = 0.0;
+          }
+        }
+        
+        // 转换为排序后的数组
+        const sortedDiseases = Object.entries(diseaseMap).sort((a, b) => b[1] - a[1]);
+        diseases.length = 0;
+        probs.length = 0;
+        
+        for (const [disease, prob] of sortedDiseases) {
+          diseases.push(disease);
+          probs.push(prob);
+        }
+      }
+      console.log('完整的九类疾病数据:', { diseases, probs });
+      
+      // 获取分级模型的结果
+      const gradingResults = [];
+      
+      // AMD分级结果
+      const amdSections = document.querySelectorAll('div');
+      let amdSection = null;
+      for (let section of amdSections) {
+        const titleElement = section.querySelector('.text-xs.font-semibold');
+        if (titleElement && titleElement.textContent.trim() === 'AMD分级检测 结果：') {
+          amdSection = section;
+          break;
+        }
+      }
+      
+      if (amdSection) {
+        console.log('找到AMD分级结果区域');
+        const amdItems = amdSection.querySelectorAll('.flex.items-center.justify-between');
+        let maxAmdProb = 0;
+        let maxAmdLabel = '';
+        amdItems.forEach(item => {
+          const label = item.querySelector('span:first-child')?.textContent.trim();
+          const probText = item.querySelector('span:last-child')?.textContent.trim();
+          if (label && probText) {
+            const prob = parseFloat(probText);
+            if (!isNaN(prob)) {
+              if (prob > maxAmdProb) {
+                maxAmdProb = prob;
+                maxAmdLabel = label;
+              }
+            }
+          }
+        });
+        if (maxAmdLabel) {
+          gradingResults.push(`AMD分级: ${maxAmdLabel} (${maxAmdProb.toFixed(4)})`);
+          console.log('AMD分级最高概率结果:', `${maxAmdLabel} (${maxAmdProb.toFixed(4)})`);
+        }
+      }
+      
+      // DR分级结果
+      let drSection = null;
+      for (let section of amdSections) {
+        const titleElement = section.querySelector('.text-xs.font-semibold');
+        if (titleElement && titleElement.textContent.trim() === 'DR分级检测 结果：') {
+          drSection = section;
+          break;
+        }
+      }
+      
+      if (drSection) {
+        console.log('找到DR分级结果区域');
+        const drItems = drSection.querySelectorAll('.flex.items-center.justify-between');
+        let maxDrProb = 0;
+        let maxDrLabel = '';
+        drItems.forEach(item => {
+          const label = item.querySelector('span:first-child')?.textContent.trim();
+          const probText = item.querySelector('span:last-child')?.textContent.trim();
+          if (label && probText) {
+            const prob = parseFloat(probText);
+            if (!isNaN(prob)) {
+              if (prob > maxDrProb) {
+                maxDrProb = prob;
+                maxDrLabel = label;
+              }
+            }
+          }
+        });
+        if (maxDrLabel) {
+          gradingResults.push(`DR分级: ${maxDrLabel} (${maxDrProb.toFixed(4)})`);
+          console.log('DR分级最高概率结果:', `${maxDrLabel} (${maxDrProb.toFixed(4)})`);
+        }
+      }
+      
+      console.log('AI检测结果:', { diseases, probs, gradingResults });
+      
+      // 构建报告数据
+      let patientNameValue = '';
+      // 从页面上的患者信息中获取姓名
+      const patientInfoElements = document.querySelectorAll('.text-xs.text-slate-600');
+      for (const el of patientInfoElements) {
+        const match = el.textContent.match(/患者[：:]\s*(.+?)\s*\|/);
+        if (match && match[1] && match[1] !== '无患者') {
+          patientNameValue = match[1].trim();
+          break;
+        }
+      }
+      
+      // 获取报告编号
+      let uploadIdValue = window.location.href.match(/\/doctor\/review\/(\d+)\//)?.[1];
+      if (!uploadIdValue) {
+        // 尝试从其他地方获取报告编号
+        const urlParts = window.location.pathname.split('/');
+        for (let i = 0; i < urlParts.length; i++) {
+          if (!isNaN(parseInt(urlParts[i]))) {
+            uploadIdValue = urlParts[i];
+            break;
+          }
+        }
+      }
+      
+      // 获取上传时间
+      let uploadDateValue = '未知';
+      const patientInfo = document.querySelector('.text-xs.text-slate-600');
+      if (patientInfo) {
+        console.log('患者信息文本:', patientInfo.textContent);
+        // 尝试直接提取上传时间部分
+        const textContent = patientInfo.textContent;
+        const uploadTimeIndex = textContent.indexOf('上传时间');
+        if (uploadTimeIndex !== -1) {
+          // 提取上传时间部分
+          let uploadTimeText = textContent.substring(uploadTimeIndex);
+          // 移除前面的标签
+          uploadTimeText = uploadTimeText.replace(/^上传时间[：:]/, '').trim();
+          // 提取到第一个非数字/符号字符之前的内容
+          const timeMatch = uploadTimeText.match(/^[\d-:\s]+/);
+          if (timeMatch) {
+            uploadDateValue = timeMatch[0].trim();
+          }
+        }
+      }
+      console.log('上传时间:', uploadDateValue);
+      
+      // 生成报告编码：使用上传时间（如果能解析）或当前时间作为时间码 + 上传ID
+      let timeCode = '';
+      if (uploadDateValue && uploadDateValue !== '未知') {
+        // 尝试解析上传时间
+        const dateMatch = uploadDateValue.match(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
+        if (dateMatch) {
+          const [, year, month, day, hour, minute] = dateMatch;
+          timeCode = `${year}${month}${day}${hour}${minute}`;
+        }
+      }
+      if (!timeCode) {
+        // 如果无法解析上传时间，使用当前时间
+        const now = new Date();
+        timeCode = now.toISOString().replace(/[-:.TZ]/g, '').substring(0, 12);
+      }
+      
+      // 尝试从页面中获取医生识别码
+      let doctorId = '0000';
+      // 检查页面中是否有医生识别码信息
+      const profileElements = document.querySelectorAll('.text-xs.text-slate-600');
+      profileElements.forEach(element => {
+        if (element.textContent.includes('医生识别码')) {
+          const doctorIdMatch = element.textContent.match(/医生识别码[：:]\s*(\w+)/);
+          if (doctorIdMatch && doctorIdMatch[1]) {
+            doctorId = doctorIdMatch[1];
+          }
+        }
+      });
+      console.log('医生识别码:', doctorId);
+      
+      const reportData = {
+        patientName: patientNameValue || '未知',
+        uploadDate: uploadDateValue,
+        reportDate: new Date().toLocaleString('zh-CN'),
+        imageUrl: document.getElementById('fundusImage')?.src || '',
+        uploadId: uploadIdValue || '未知',
+        reportCode: `${timeCode}-${doctorId}`,
+        diseases: diseases,
+        probs: probs,
+        gradingResults: gradingResults,
+        selectedDiagnoses: selectedDiagnoses,
+        doctorComment: doctorComment
+      };
+      console.log('报告数据:', reportData);
+      
+      // 使用URL参数传递数据
+      const reportDataStr = encodeURIComponent(JSON.stringify(reportData));
+      const reportUrl = `/static/report_template.html?data=${reportDataStr}`;
+      console.log('报告URL:', reportUrl);
+      
+      // 打开新页面显示报告
+      const reportWindow = window.open(reportUrl, '_blank', 'width=1000,height=800');
+      console.log('新窗口:', reportWindow);
+      // 检测弹窗是否被拦截（某些浏览器返回对象但 closed 为 undefined）
+      if (!reportWindow || reportWindow.closed || typeof reportWindow.closed === 'undefined') {
+        showAlert('报告窗口被浏览器拦截，请点击地址栏右侧的“已阻止弹窗”图标，选择“始终允许”后重试');
+      }
+      } catch (e) {
+        console.error('生成报告失败:', e);
+        showAlert('生成报告失败: ' + e.message);
+      }
+    }
+  </script>
+{% endblock %}

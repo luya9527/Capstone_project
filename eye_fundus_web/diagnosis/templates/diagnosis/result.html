@@ -1,0 +1,27 @@
+<!-- diagnosis/templates/diagnosis/result.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>诊断结果</title>
+    <style>
+        body {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+        }
+        img {
+            max-width: 400px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>眼底影像诊断结果</h1>
+    <img src="{{ img_url }}" alt="眼底图片">
+    <h3>诊断结论：</h3>
+    <p>{{ pred_label|join:'、' }}</p>
+    <a href="/fundus/upload/">返回上传</a>
+</body>
+</html>

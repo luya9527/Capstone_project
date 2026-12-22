@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}我的报告 - EYE健康{% endblock %}
+
+{% block content %}
+  <div class="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
+    <div class="text-2xl font-bold text-slate-900">我的报告</div>
+    <div class="mt-2 text-sm text-slate-600">查看 AI 初筛结果与医生评价，支持历史追踪。</div>
+  </div>
+
+  <div class="mt-6 space-y-3">
+    {% for u in uploads %}
+      <div class="flex items-center gap-4 rounded-2xl border border-sky-100 bg-white p-4 shadow-sm hover:bg-sky-50/40">
+        <a href="/me/reports/{{ u.id }}/" class="flex-1">
+          <div class="flex items-center gap-4">
+            <img class="h-16 w-16 rounded-xl object-cover" src="{{ u.image.url }}" alt="fundus" />
+            <div class="flex-1">
+              <div class="text-sm font-semibold text-slate-900">报告 #{{ u.id }}</div>
+              <div class="mt-1 text-xs text-slate-600">上传时间：{{ u.created_at|date:"Y-m-d H:i" }}</div>
+              {% if u.status == "reviewed" %}
+                <div class="mt-1 text-xs text-slate-600">医生评价：{{ u.doctor_comment|default:"（无）" }}</div>
+              {% endif %}
+            </div>
+            <div class="text-xs font-semibold {% if u.status == 'reviewed' %}text-emerald-700{% else %}text-amber-700{% endif %}">
+              {{ u.get_status_display }}
+            </div>
+          </div>
+        </a>
+        <form method="post" action="/me/reports/{{ u.id }}/delete/" class="ml-2">
+          {% csrf_token %}
+          <button type="submit" class="text-xs text-rose-600 hover:underline" onclick="return confirm('确定要删除这个报告吗？')">删除</button>
+        </form>
+      </div>
+    {% empty %}
+      <div class="rounded-2xl border border-sky-100 bg-white p-6 text-sm text-slate-600 shadow-sm">
+        暂无报告。你可以先去 <a class="font-semibold text-sky-700 hover:underline" href="/detect/">上传检测</a>。
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}
+
